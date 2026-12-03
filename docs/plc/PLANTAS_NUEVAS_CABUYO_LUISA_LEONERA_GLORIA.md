@@ -106,8 +106,8 @@ Las cuatro tablas son iguales. La Leonera agrega la del tanque (sección 4).
 
 | Señal en Aquora | Buffer e índice | Unidad | Rango del instrumento | Rango operativo (si existe) |
 |---|---|---|---|---|
-| Caudal de entrada (`inletFlow1`) | `REAL_IN_CABUYO[0]` | l/s | no entregado (validez en Aquora 0–1000) | no entregado |
-| Caudal de salida (`outletFlow1`) | `REAL_IN_CABUYO[7]` | l/s | no entregado (validez en Aquora 0–1000) | no entregado |
+| Caudal de entrada (`inletFlow1`) | `REAL_IN_CABUYO[7]` (la ficha decía [0]; corregido el 2026-12-03 con la HMI de campo) | l/s | no entregado (validez en Aquora 0–1000) | no entregado |
+| Caudal de salida (`outletFlow1`) | `REAL_IN_CABUYO[0]` (la ficha decía [7]; corregido el 2026-12-03 con la HMI de campo) | l/s | no entregado (validez en Aquora 0–1000) | no entregado |
 | Presión de entrada (`inletPressure1`) | `REAL_IN_CABUYO[12]` | psi | no entregado (validez en Aquora −15 a 232) | no entregado |
 
 **Válvula de entrada on/off (`valve2`)**

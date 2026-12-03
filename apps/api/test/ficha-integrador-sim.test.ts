@@ -123,8 +123,9 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
 
   const cabuyoRaw = frames.get('cabuyo')!.buffers.find((buffer) => buffer.browseName === 'REAL_IN_CABUYO')!;
   const cabuyoSnapshot = cache.get('cabuyo')!;
-  // Índices de lectura entregados en la ficha, independientes del orden de señales del mapping.
-  for (const [domainKey, index] of [['inletFlow1', 0], ['outletFlow1', 7], ['inletPressure1', 12], ['valve1Position', 16]] as const) {
+  // Índices de lectura de la ficha, independientes del orden de señales del mapping. Los caudales
+  // venían cruzados en la ficha: la HMI de campo (2026-12-02) confirma [7] = entrada y [0] = salida.
+  for (const [domainKey, index] of [['inletFlow1', 7], ['outletFlow1', 0], ['inletPressure1', 12], ['valve1Position', 16]] as const) {
     assert.equal(cabuyoSnapshot.signals[domainKey].value, cabuyoRaw.values[index], `${domainKey}: conserva el valor del índice entregado`);
   }
 
