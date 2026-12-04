@@ -272,6 +272,8 @@
           "unit": "l/s",
           "min": 0,
           "max": 1000,
+          "opMin": 4,
+          "opMax": 9,
           "mappingStatus": "mapped",
           "confidence": "confirmed",
           "writable": false
@@ -1029,6 +1031,8 @@
           "unit": "l/s",
           "min": 0,
           "max": 1000,
+          "opMin": 8,
+          "opMax": 13,
           "mappingStatus": "mapped",
           "confidence": "confirmed",
           "writable": false
@@ -1042,6 +1046,8 @@
           "unit": "l/s",
           "min": 0,
           "max": 1000,
+          "opMin": 18,
+          "opMax": 24,
           "mappingStatus": "mapped",
           "confidence": "confirmed",
           "writable": false
@@ -1055,6 +1061,8 @@
           "unit": "l/s",
           "min": 0,
           "max": 1000,
+          "opMin": 20,
+          "opMax": 33,
           "mappingStatus": "mapped",
           "confidence": "confirmed",
           "writable": false
@@ -2868,6 +2876,8 @@
           "unit": "l/s",
           "min": 0,
           "max": 1000,
+          "opMin": 16,
+          "opMax": 25,
           "mappingStatus": "mapped",
           "confidence": "confirmed",
           "writable": false
@@ -2881,6 +2891,7 @@
           "unit": "NTU",
           "min": 0,
           "max": 1000,
+          "opMax": 20,
           "mappingStatus": "mapped",
           "confidence": "confirmed",
           "writable": false
@@ -2987,6 +2998,7 @@
           "unit": "NTU",
           "min": 0,
           "max": 1000,
+          "opMax": 2,
           "mappingStatus": "mapped",
           "confidence": "confirmed",
           "writable": false
