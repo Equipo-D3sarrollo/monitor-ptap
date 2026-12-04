@@ -271,7 +271,7 @@ El montaje está bien **solo si estos 5 pasan**:
 ```bash
 npm run typecheck                      # 1. limpio en los 3 workspaces
 npm test -w @ptap/api                  # 2. 235/235 tests en verde
-npm run validate:mapping -w @ptap/api  # 3. "opc_mapping.json válido (16 plantas)"
+npm run validate:mapping -w @ptap/api  # 3. "opc_mapping.json válido (14 plantas)"
 ```
 4. `POST /api/auth/login` con `admin@ptap.co` devuelve un JWT (§7).
 5. En `http://localhost:8082`: entrar como `civil@ptap.co` cae en *Estado*; como `admin@ptap.co`
@@ -370,10 +370,11 @@ a la aprobación.
 
 - **Todas las señales salen `confidence: inferred`.** Es correcto: falta el export L5X del PLC. Solo
   se marca `confirmed` con documentación oficial.
-- **`san-antonio` y `quijote` sin señales propias.** Sus buffers están declarados, pero faltan
-  los índices de nivel y volumen. Las cuatro lecturas de Soledad etiquetadas con esos nombres son
-  inferidas: la ficha no confirma su pertenencia ni la retransmisión. Véase el contraste de celdas
-  en [DATA_CATALOG.md](DATA_CATALOG.md), apartado «Asociación sin confirmar».
+- **San Antonio y El Quijote no son plantas.** Son tanques lejanos de Soledad (Operación,
+  2026-12-04): sus cuatro lecturas (`sanAntonioTank*`, `quijoteTank*`) se leen de
+  `REAL_IN_SOLEDAD` y se ven en el tablero de Soledad. Sus antiguas entradas como planta
+  (`san-antonio`, `quijote`) se quitaron del mapping. Véase [DATA_CATALOG.md](DATA_CATALOG.md),
+  apartado «Tanques lejanos de Soledad».
 - **`cabuyo`, `luisa`, `leonera` y `gloria` sin señales y siempre en `frozen`.** Están en
   integración: dadas de alta en el mapping sin buffers hasta que el integrador las suba al PLC
   maestro (ficha en `docs/plc/PLANTAS_NUEVAS_CABUYO_LUISA_LEONERA_GLORIA.md`). No les llega ningún

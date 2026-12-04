@@ -36,24 +36,23 @@
     "Los min/max NO son capacidades de diseño: siguen siendo bounds de validez FÍSICA (caudal 1000 l/s; presión 232 psi = 16 bar; nivel 20 m; volumen 10000 m³) para detectar lecturas imposibles. Sustituirlos por las capacidades reales queda pendiente de que la planta las entregue; confirmar la semántica no las convierte en dimensiones reales.",
     "Las referencias a nodos usan { nsUri, identifier } SIN índice de namespace. El adaptador de Fase 1 DEBE resolver nsUri → índice vía ReadNamespaceArray en CADA conexión y reconexión (el índice de Optix puede cambiar entre reinicios), usando scripts/resolve-namespaces.ts.",
     "Si un nsUri del mapping NO está en el NamespaceArray del servidor: NamespaceNotFoundError ⇒ BridgeStatus = Faulted (NO Recovering: no se arregla reintentando). Prohibido fallback a ns=0 o a un índice previo.",
-    "MANGOS y ALTO_MANGOS fusionados en alto-los-mangos (confirmado). SAN_ANTONO normalizado a san-antonio.",
+    "MANGOS y ALTO_MANGOS fusionados en alto-los-mangos (confirmado).",
     "Sin export L5X: casi TODA señal de proceso sigue unmapped (signals: []). Única semántica confirmada por lectura: connection (DN/ER/TO de MSG_READ). Ver docs/plc/OBSERVACIONES_FASE0.md §1 y §2.",
     "Excepción: montebello.signals mapea 6 señales, TODAS con sourceBuffer REAL_IN_MONTEBELLO (g=EBA8E3EB-53A2-0CCD-3912-501C0F7E4C8F; el canal realIn también tiene TK1/TK2/TK3 de 10 elementos): caudal de entrada 1[0] y 2[5] (verificados en vivo, docs/plc/OBSERVACIONES_FASE0.md §4), caudal de salida[10] l/s; presión de entrada 1[15], de entrada 2[16] y de salida[17] psi (sin rango operativo entregado; confirmación del operador 2026-07-15). confidence: CONFIRMED (cliente, 2026-07-21). El máximo de caudal (1000 l/s) es un bound físico plausible, no la capacidad de diseño.",
     "PENDIENTE DE RECTIFICAR (montebello): sus tanques NO van en los 50 índices del buffer primario — la app original los muestra y en el maestro existen REAL_IN_TK1/TK2/TK3_MONTEBELLO (Float[10], cada uno con su MSG_READ), pero falta la semántica de índices DENTRO de cada TK (¿cuál es nivel, cuál volumen?). El operador sospecha planta hija / tanques compartidos (¿con Campoalegre?). Cuando se confirme, se mapean con sourceBuffer REAL_IN_TK<N>_MONTEBELLO.",
     "Excepción: campoalegre.signals mapea outletFlow1 (realIn[0]), outletFlow2 (realIn[7]) en l/s; outletPressure1 (realIn[12]) y outletPressure2 (realIn[13]) en psi; y tanques 1/2/3: nivel en m y volumen en m³ en realIn[5]/[6], realIn[14]/[15] y realIn[16]/[17]. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador desde el HMI de Optix (2026-07-14; identificador verificado: REAL_IN_CAMPOALEGRE = g=E1680D60-7BCD-C892-7257-C4D4AAE41E1C), NO del L5X ni de documento oficial. Rango de presión: instrumento 0–16 bar → max 232 psi. Máximos de nivel (20 m) y volumen (10000 m³) son bounds plausibles, no dimensiones reales del tanque.",
     "Los índices de array NO son transferibles entre plantas (realIn[5] es nivel de tanque en campoalegre y caudal en montebello). El código debe direccionar señales SIEMPRE por (plantId, domainKey), nunca por índice global.",
     "Excepción: soledad.signals mapea 18 señales, TODAS con sourceBuffer REAL_IN_SOLEDAD (g=19181A21-F548-3D76-D6D9-EDAA324C20F7) porque el sitio tiene dos buffers realIn de 50 elementos y la heurística de primario empataría. Entrada: caudal[0] l/s, turbiedad[2] NTU, oxígeno[3] mg/L, conductividad[4] µS/cm, pH[5], temperatura[6] °C; tanque 1: nivel[7] m (op 0.75–2.8) y volumen[8] m³; salida: caudal[9] l/s, turbiedad[11] NTU, cloro[12] mg/L, pH[13], temperatura[14] °C, presión[20] psi. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).",
-    "PENDIENTE DE RECTIFICAR (soledad): REAL_IN_SOLEDAD trae además tanques de otras plantas — nivel[22]/volumen[30] de SAN ANTONIO (op 1–2.5 m) y nivel[23]/volumen[31] de EL QUIJOTE (op 1–3 m). Se mapearon bajo soledad con domainKeys sanAntonioTank*/quijoteTank* (NO tank2/tank3) para no presentarlos como tanques propios. Si el operador confirma que duplican los buffers REAL_TK_SAN_ANTONO/REAL_TK_QUIJOTE, estas señales migrarán a las plantas san-antonio y quijote.",
+    "Tanques lejanos de SOLEDAD (2026-12-04): REAL_IN_SOLEDAD trae los tanques lejanos de Soledad en San Antonio (nivel[22]/volumen[30], op 1–2.5 m) y El Quijote (nivel[23]/volumen[31], op 1–3 m). Pertenecen a Soledad y se mapean bajo soledad con domainKeys sanAntonioTank*/quijoteTank* (NO tank2/tank3) y los nombres «Tanque San Antonio» / «Tanque El Quijote». San Antonio y El Quijote NO son plantas: sus entradas como planta (san-antonio, quijote, con los buffers REAL_TK_SAN_ANTONO / REAL_TK_QUIJOTE) se quitaron del mapping el 2026-12-04.",
     "Excepción: cascajal.signals mapea 7 señales de REAL_IN_CASCAJAL (g=F0C27430-68DC-74D7-BDAB-B9EDCC19F8A7, único realIn del sitio): caudal de salida 1[0] y 2[7] l/s; tanque 1 nivel[5] m (op 1–3, lleno a 3 m confirmado por operador) y volumen[6] m³; presión de salida 1[12], de salida 2[13] y de entrada[19] psi (sin rango operativo entregado). confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).",
     "Excepción: alto-los-mangos.signals mapea 6 señales de DATOS_REAL_IN_MANGOS (g=ECA4ABBE-2E70-B864-5B3D-B2E9D1FB7830, único buffer realIn del sitio fusionado): caudal de entrada[0] y salida[7] l/s; tanque 1 nivel[5] m (lleno a 2.5 m, confirmado por operador) y volumen[6] m³; presión de entrada[12] y salida[13] psi (op 1–3). confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-14), NO del L5X ni de documento oficial en el repo.",
     "Excepción: voragine.signals mapea 6 señales de REAL_IN_VORAGINE (g=93BAFF92-FF57-4877-74E4-B7CC1EFAE6B3, único realIn del sitio): caudal de entrada[0] y salida[7] l/s; presión de entrada[12] y salida[13] psi (sin rango operativo entregado); tanque único = nivel[5]/volumen[6], rango operativo 1–1.97 m y lleno confirmado a 1.97 m. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).",
     "Excepción: km18.signals mapea 8 señales de REAL_IN_KM18 (g=1C72A21A-8F36-327C-C0AC-CA7A9AA60D96, único realIn del sitio): caudal de entrada[0] y salida[7] l/s; presión de entrada[12] y salida[13] psi (sin rango operativo entregado); tanque 1 = nivel[5]/volumen[6] y tanque 2 = nivel[14]/volumen[15], ambos con rango operativo 1–2 m y lleno confirmado a 2 m. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).",
-    "Excepción: sirena.signals mapea 21 señales, TODAS con sourceBuffer REAL_IN_SIRENA (g=A7B368C5-2F51-723A-8108-500CFEB52374; el canal realIn también tiene los buffers de tanque REAL_TK2/TK3_SIRENA de 10 elementos). Entrada: caudal[0], turbiedad[2], oxígeno[3], conductividad[4], pH[5], temperatura[6], presión[20]. Salida: caudal[9], turbiedad[11], cloro[12], pH[13], temperatura[14], presión[21]. Tanques PROPIOS con lleno confirmado: 1 = nivel[7]/volumen[8] (op 1–2.8 m); 2 = nivel[22]/volumen[30], 3 = nivel[23]/volumen[31], 4 = nivel[24]/volumen[32] (op 1–2.5 m c/u). OJO: en soledad los índices 22/23/30/31 son tanques de OTRAS plantas — los índices no son transferibles. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).",
+    "Excepción: sirena.signals mapea 21 señales, TODAS con sourceBuffer REAL_IN_SIRENA (g=A7B368C5-2F51-723A-8108-500CFEB52374; el canal realIn también tiene los buffers de tanque REAL_TK2/TK3_SIRENA de 10 elementos). Entrada: caudal[0], turbiedad[2], oxígeno[3], conductividad[4], pH[5], temperatura[6], presión[20]. Salida: caudal[9], turbiedad[11], cloro[12], pH[13], temperatura[14], presión[21]. Tanques PROPIOS con lleno confirmado: 1 = nivel[7]/volumen[8] (op 1–2.8 m); 2 = nivel[22]/volumen[30], 3 = nivel[23]/volumen[31], 4 = nivel[24]/volumen[32] (op 1–2.5 m c/u). OJO: en soledad los índices 22/23/30/31 son sus tanques lejanos de San Antonio y El Quijote — los índices no son transferibles. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).",
     "Excepción: pichinde.signals mapea 2 señales de REAL_IN_PICHINDE (g=C9C97734-E939-9008-A41E-9CA37BB7A2D0, único realIn del sitio): presión de entrada[10] y presión de salida[11] psi (sin rango operativo entregado). confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15). El operador sospecha que el buffer trae más señales y que el sitio podría ser anidado hijo — pendiente de revisar.",
     "Excepción: carbonero.signals mapea 12 señales de REAL_IN_CARBONERO (g=A1323D1F-4114-A49D-746E-D6DDBB3C7DE3): entrada = caudal[0] l/s, turbiedad[2] NTU, oxígeno[3] mg/L, conductividad[4] µS/cm, pH[5], temperatura[6] °C; tanque 1 = nivel[7] m, volumen[8] m³; salida = turbiedad[11] NTU, pH[13], temperatura[14] °C, presión[20] psi. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-14), NO del L5X ni de documento oficial en el repo.",
     "Validez de presiones: [-15, 232] psi. El min NO es 0: los transmisores manométricos derivan bajo cero (Campoalegre salida 1 leyó -0.74 psi real el 2026-07-15) y el vacío físico llega a ≈ -14.7 psi. Bajo -15 psi es imposible físico ⇒ OUT_OF_RANGE (sensor/escala dañados; p. ej. Carbonero salida -57 psi). PENDIENTE verificar contra HMI: Cascajal presión de entrada lee 384 psi (¿unidad/índice/escala?).",
     "opMin/opMax = rango OPERATIVO/normativo entregado por el operador (insumo de alarmas futuras). NO confundir con min/max, que son límites de validez física: una lectura fuera de [opMin,opMax] pero dentro de [min,max] es un dato REAL y usable (p. ej. pH de salida 5.8 o tanque en 0.5 m) que la UI debe mostrar, no descartar.",
-    "Topología de san-antonio y quijote verificada por browse: son sitios mínimos reales (solo un buffer de tanque + MSG_READ). topologyVerified: true.",
     "PLANTAS EN INTEGRACIÓN (alta 2026-10-19): cabuyo (Cabuyo) quedó INTEGRADA el 2026-11-10 con la ficha del integrador del PLC (Brayan Grueso, Telcobras, 2026-11-09/10): 6 tags (REAL_IN/INT_IN/INT_OUT_CABUYO, MSG_READ_CABUYO primaria, MSG_READ_INT_CABUYO, MSG_WRITE_INT_CABUYO), caudales, presión de entrada, apertura de la válvula de salida (su consigna valve1 es la Fase 4, autorizada por Operación el 2026-11-13) y mando de la válvula de entrada (bitmask, sostenida, stateVerified: false). Su connection queda UNMAPPED con sourceBuffer MSG_READ_CABUYO: DN/ER/TO pendientes, pedir sus GUID al integrador (no hubo lectura del PLC). luisa (La Luisa), leonera (La Leonera) y gloria (Gloria) siguen dadas de alta SIN señales, a la espera de que el integrador las suba al PLC maestro: sin buffer, NodeId ni índice no hay nada que mapear y no se inventa nada (opcBuffers: {}, connection unmapped con DN/ER/TO en null, signals: []). Equipo declarado por el cliente en las cuatro: válvula de entrada on/off, válvula de salida proporcional (% de apertura + consigna 0–100 %), caudal de entrada, caudal de salida y presión de entrada; solo La Leonera tiene además 1 tanque con sensor de nivel, con datos aún desconocidos. Lo que el integrador debe entregar por planta y los pasos para conectarlas: docs/plc/PLANTAS_NUEVAS_CABUYO_LUISA_LEONERA_GLORIA.md.",
     "VÁLVULAS, ENTREGA DEL INTEGRADOR DEL 2026-10-23 (corrige la del 2026-10-16): la orden ya no se deja SOSTENIDA (el 1 que dejaba la app chocaba con la HMI); el bit de mando se mantiene en 1 solo hasta que el PLC informa abierta/cerrada (según el verbo) o falla, y vuelve a 0 (pulse.feedback, tope 120 s, minHoldMs 20 s). Solo La Vorágine tiene entregados sus bits de realimentación (INT_IN_VORAGINE[1]): sus dos válvulas pasan a esa forma. Soledad (valve1), Cascajal (valve1, valve2) y Campoalegre (valve1, valve2) quedan en writable: false con _nota hasta que el integrador entregue los suyos; su write sostenido se conserva SOLO para la limpieza de bits huérfanos, que al conectar el puente apaga los bits de mando que sigan puestos sin una orden viva. Sirena, Carbonero y las de pulso de 300 ms (4096) no cambian.",
     "displayName es provisional (displayNameProvisional: true) hasta confirmación escrita de la planta.",
@@ -3157,102 +3156,6 @@
           "writable": false
         }
       ]
-    },
-    {
-      "plantId": "san-antonio",
-      "displayName": "San Antonio",
-      "displayNameProvisional": true,
-      "topologyVerified": true,
-      "opcBuffers": {
-        "realIn": [
-          {
-            "browseName": "REAL_TK_SAN_ANTONO",
-            "node": {
-              "nsUri": "AQUATECH4",
-              "identifier": "g=59ABB8FE-509C-8687-5285-1FD9F429B27C"
-            },
-            "arrayLength": 10,
-            "dataType": "Float"
-          }
-        ],
-        "msgRead": [
-          {
-            "browseName": "MSG_READ_REAL_SAN_ANTONIO",
-            "node": {
-              "nsUri": "AQUATECH4",
-              "identifier": "g=52AC6448-C7A7-0A85-E496-140956DECC9C"
-            },
-            "arrayLength": null,
-            "dataType": "MESSAGE"
-          }
-        ]
-      },
-      "connection": {
-        "sourceBuffer": "MSG_READ_REAL_SAN_ANTONIO",
-        "done": {
-          "nsUri": "AQUATECH4",
-          "identifier": "g=AB78EFE7-4126-A573-A0AB-B86241084B55"
-        },
-        "error": {
-          "nsUri": "AQUATECH4",
-          "identifier": "g=43157F19-728A-09C1-29B8-48B63380C38C"
-        },
-        "timeout": {
-          "nsUri": "AQUATECH4",
-          "identifier": "g=CE705BB2-0197-9BB3-9B66-BF97F1733EBA"
-        },
-        "mappingStatus": "mapped",
-        "confidence": "confirmed"
-      },
-      "signals": []
-    },
-    {
-      "plantId": "quijote",
-      "displayName": "El Quijote",
-      "displayNameProvisional": true,
-      "topologyVerified": true,
-      "opcBuffers": {
-        "realIn": [
-          {
-            "browseName": "REAL_TK_QUIJOTE",
-            "node": {
-              "nsUri": "AQUATECH4",
-              "identifier": "g=CFD990C3-BF0D-F121-8E4F-7B7543438F6D"
-            },
-            "arrayLength": 10,
-            "dataType": "Float"
-          }
-        ],
-        "msgRead": [
-          {
-            "browseName": "MSG_READ_REAL_QUIJOTE",
-            "node": {
-              "nsUri": "AQUATECH4",
-              "identifier": "g=72ED6746-B4B5-93B4-A087-84B5B108F2B9"
-            },
-            "arrayLength": null,
-            "dataType": "MESSAGE"
-          }
-        ]
-      },
-      "connection": {
-        "sourceBuffer": "MSG_READ_REAL_QUIJOTE",
-        "done": {
-          "nsUri": "AQUATECH4",
-          "identifier": "g=AB58A220-7A5C-4F96-1BE2-CB95758AC4D2"
-        },
-        "error": {
-          "nsUri": "AQUATECH4",
-          "identifier": "g=DB91C50D-4C35-8CD7-2377-1F99FF077955"
-        },
-        "timeout": {
-          "nsUri": "AQUATECH4",
-          "identifier": "g=43FAB6DF-E30E-938D-4979-C428F9462734"
-        },
-        "mappingStatus": "mapped",
-        "confidence": "confirmed"
-      },
-      "signals": []
     },
     {
       "plantId": "cabuyo",

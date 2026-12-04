@@ -81,7 +81,7 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
   assert.equal(scenario.escenario.name, 'produccion');
   assert.equal(scenario.rutaMapping, MAPPING_PATH);
   assert.deepEqual(validarEscenarioContraMapping(options, MAPPING), []);
-  assert.equal(MAPPING.plants.length, 16);
+  assert.equal(MAPPING.plants.length, 14);
 
   const targetPlants = new Set(MAPPING.targets.map((target) => target.plantId));
   const expectedFramePlants = [...targetPlants].sort();
@@ -107,7 +107,6 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
   }
   assert.equal(await waitFor(() => MAPPING.plants.every((plant) => cache.get(plant.plantId) !== null)), true,
     'el pipeline procesa muestras del simulador para el catálogo');
-  const bufferOnlyPlants = ['san-antonio', 'quijote'];
   for (const plant of MAPPING.plants) {
     const snapshot = cache.get(plant.plantId)!;
     const expectedSignals = MAPPING.signals.filter((signal) => signal.plantId === plant.plantId).map((signal) => signal.domainKey).sort();
@@ -118,7 +117,6 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
       assert.equal(snapshot.liveness.state, 'frozen');
       assert.deepEqual(snapshot.signals, {});
     }
-    if (bufferOnlyPlants.includes(plant.plantId)) assert.deepEqual(snapshot.signals, {}, `${plant.plantId}: los buffers sin señales declaradas no inventan telemetría`);
   }
 
   const cabuyoRaw = frames.get('cabuyo')!.buffers.find((buffer) => buffer.browseName === 'REAL_IN_CABUYO')!;

@@ -64,8 +64,8 @@ cliente para las interpretaciones que acuerden (alarmas, avisos de congelado, et
   Tanques propios: `tank<N>Level` (m) y `tank<N>Volume` (m³).
 - **Pantalla Tanques**: se alimenta sola de `tank<N>Level/Volume`. En la app móvil,
   `apps/mobile/services/tanks.ts` concentra la regla: `isTankSignal()` (excluir tanques
-  de listados generales de sensores), `EXTERNAL_TANKS` (tanques de otras plantas
-  retransmitidos, p. ej. San Antonio y El Quijote vía Soledad) y `FULL_LEVEL_M`
+  de listados generales de sensores), `EXTERNAL_TANKS` (tanques lejanos de una
+  planta, leídos en su propio buffer: San Antonio y El Quijote, de Soledad) y `FULL_LEVEL_M`
   (niveles de tanque lleno confirmados, para % de llenado).
 - **`min`/`max`** = rango de VALIDEZ física (produce `usable`/`OUT_OF_RANGE`, metadato).
   **`opMin`/`opMax`** = rango OPERATIVO/normativo entregado por el operador — insumo
@@ -300,8 +300,6 @@ Fuente: `REAL_IN_CABUYO` (Float[30], nsUri `AQUATECH4`, `g=95602685-4CD8-F2A1-45
 
 ### Plantas sin señales mapeadas aún
 
-- San Antonio (`san-antonio`)
-- El Quijote (`quijote`)
 - La Luisa (`luisa`)
 - La Leonera (`leonera`)
 - Gloria (`gloria`)
@@ -322,14 +320,14 @@ Fuente: `REAL_IN_CABUYO` (Float[30], nsUri `AQUATECH4`, `g=95602685-4CD8-F2A1-45
 - Los min/max NO son capacidades de diseño: siguen siendo bounds de validez FÍSICA (caudal 1000 l/s; presión 232 psi = 16 bar; nivel 20 m; volumen 10000 m³) para detectar lecturas imposibles. Sustituirlos por las capacidades reales queda pendiente de que la planta las entregue; confirmar la semántica no las convierte en dimensiones reales.
 - Las referencias a nodos usan { nsUri, identifier } SIN índice de namespace. El adaptador de Fase 1 DEBE resolver nsUri → índice vía ReadNamespaceArray en CADA conexión y reconexión (el índice de Optix puede cambiar entre reinicios), usando scripts/resolve-namespaces.ts.
 - Si un nsUri del mapping NO está en el NamespaceArray del servidor: NamespaceNotFoundError ⇒ BridgeStatus = Faulted (NO Recovering: no se arregla reintentando). Prohibido fallback a ns=0 o a un índice previo.
-- MANGOS y ALTO_MANGOS fusionados en alto-los-mangos (confirmado). SAN_ANTONO normalizado a san-antonio.
+- MANGOS y ALTO_MANGOS fusionados en alto-los-mangos (confirmado).
 - Sin export L5X: casi TODA señal de proceso sigue unmapped (signals: []). Única semántica confirmada por lectura: connection (DN/ER/TO de MSG_READ). Ver docs/plc/OBSERVACIONES_FASE0.md §1 y §2.
 - Excepción: montebello.signals mapea 6 señales, TODAS con sourceBuffer REAL_IN_MONTEBELLO (g=EBA8E3EB-53A2-0CCD-3912-501C0F7E4C8F; el canal realIn también tiene TK1/TK2/TK3 de 10 elementos): caudal de entrada 1[0] y 2[5] (verificados en vivo, docs/plc/OBSERVACIONES_FASE0.md §4), caudal de salida[10] l/s; presión de entrada 1[15], de entrada 2[16] y de salida[17] psi (sin rango operativo entregado; confirmación del operador 2026-07-15). confidence: CONFIRMED (cliente, 2026-07-21). El máximo de caudal (1000 l/s) es un bound físico plausible, no la capacidad de diseño.
 - PENDIENTE DE RECTIFICAR (montebello): sus tanques NO van en los 50 índices del buffer primario — la app original los muestra y en el maestro existen REAL_IN_TK1/TK2/TK3_MONTEBELLO (Float[10], cada uno con su MSG_READ), pero falta la semántica de índices DENTRO de cada TK (¿cuál es nivel, cuál volumen?). El operador sospecha planta hija / tanques compartidos (¿con Campoalegre?). Cuando se confirme, se mapean con sourceBuffer REAL_IN_TK<N>_MONTEBELLO.
 - Excepción: campoalegre.signals mapea outletFlow1 (realIn[0]), outletFlow2 (realIn[7]) en l/s; outletPressure1 (realIn[12]) y outletPressure2 (realIn[13]) en psi; y tanques 1/2/3: nivel en m y volumen en m³ en realIn[5]/[6], realIn[14]/[15] y realIn[16]/[17]. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador desde el HMI de Optix (2026-07-14; identificador verificado: REAL_IN_CAMPOALEGRE = g=E1680D60-7BCD-C892-7257-C4D4AAE41E1C), NO del L5X ni de documento oficial. Rango de presión: instrumento 0–16 bar → max 232 psi. Máximos de nivel (20 m) y volumen (10000 m³) son bounds plausibles, no dimensiones reales del tanque.
 - Los índices de array NO son transferibles entre plantas (realIn[5] es nivel de tanque en campoalegre y caudal en montebello). El código debe direccionar señales SIEMPRE por (plantId, domainKey), nunca por índice global.
 - Excepción: soledad.signals mapea 18 señales, TODAS con sourceBuffer REAL_IN_SOLEDAD (g=19181A21-F548-3D76-D6D9-EDAA324C20F7) porque el sitio tiene dos buffers realIn de 50 elementos y la heurística de primario empataría. Entrada: caudal[0] l/s, turbiedad[2] NTU, oxígeno[3] mg/L, conductividad[4] µS/cm, pH[5], temperatura[6] °C; tanque 1: nivel[7] m (op 0.75–2.8) y volumen[8] m³; salida: caudal[9] l/s, turbiedad[11] NTU, cloro[12] mg/L, pH[13], temperatura[14] °C, presión[20] psi. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).
-- **Asociación sin confirmar (Soledad / San Antonio / El Quijote).** Las claves `sanAntonioTank*` y `quijoteTank*` se leen actualmente desde `REAL_IN_SOLEDAD`, con `confidence: inferred`. Sus nombres son una identificación provisional; la ficha disponible no confirma su pertenencia física ni que sean copias de los buffers dedicados. No se deben migrar ni duplicar lecturas a otras plantas basándose solo en esos nombres. El tablero las presenta separadas de los tanques propios.
+- **Tanques lejanos de Soledad (San Antonio / El Quijote).** San Antonio y El Quijote **no son plantas**: son tanques lejanos que pertenecen a Soledad (Operación, 2026-12-04). Las claves `sanAntonioTank*` y `quijoteTank*` se leen desde `REAL_IN_SOLEDAD` y el tablero de Soledad las muestra como «Tanque San Antonio» y «Tanque El Quijote», separadas de su tanque propio. Siguen con `confidence: inferred` porque el integrador no ha confirmado los índices. Las entradas `san-antonio` y `quijote` como planta (con los buffers `REAL_TK_SAN_ANTONO` / `REAL_TK_QUIJOTE`) se quitaron del mapping el 2026-12-04.
 
   Contraste documental con `Ficha_Integrador_PLC_Aquora (1).xlsx`:
 
@@ -342,7 +340,7 @@ Fuente: `REAL_IN_CABUYO` (Float[30], nsUri `AQUATECH4`, `g=95602685-4CD8-F2A1-45
 
   Las respuestas del integrador en `Lecturas!I25:O28` están vacías. `Plantas!F6` también pide confirmar esa identificación. El tanque propio de Soledad usa nivel `[7]` y volumen `[8]` (`Lecturas!D17:G18`), separados de estas cuatro señales.
 
-  `Tags!A80:G80` vincula `REAL_TK_SAN_ANTONO` a San Antonio y `Tags!A82:G82` vincula `REAL_TK_QUIJOTE` a El Quijote. Ambos son `Float[10]`; los campos de confirmación `Tags!H80:K80` y `H82:K82` están vacíos. `Plantas!F15:F16` y `Lecturas!H102:H103` indican expresamente que faltan los índices de nivel y volumen. Por eso sus `signals` permanecen vacíos aunque los buffers ya estén declarados.
+  `Tags!A80:G80` vincula `REAL_TK_SAN_ANTONO` a San Antonio y `Tags!A82:G82` vincula `REAL_TK_QUIJOTE` a El Quijote. Ambos son `Float[10]`; los campos de confirmación `Tags!H80:K80` y `H82:K82` están vacíos. `Plantas!F15:F16` y `Lecturas!H102:H103` indican expresamente que faltan los índices de nivel y volumen. Esos buffers ya no se monitorizan: se quitaron con las entradas de planta (2026-12-04).
 
   Para completar el mapping hace falta la respuesta del integrador: planta propietaria de cada lectura, tag e índice de nivel/volumen, unidades y confirmación de si las señales de Soledad son copias. Si confirma retransmisión, también debe aclarar qué canal será la fuente de cada tanque para evitar duplicados. Hasta entonces se conservan los GUID, índices, unidades y nivel de confianza actuales. Esta ficha es un inventario con preguntas sin responder, no una certificación de esas cuatro señales.
 - Excepción: cascajal.signals mapea 7 señales de REAL_IN_CASCAJAL (g=F0C27430-68DC-74D7-BDAB-B9EDCC19F8A7, único realIn del sitio): caudal de salida 1[0] y 2[7] l/s; tanque 1 nivel[5] m (op 1–3, lleno a 3 m confirmado por operador) y volumen[6] m³; presión de salida 1[12], de salida 2[13] y de entrada[19] psi (sin rango operativo entregado). confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).

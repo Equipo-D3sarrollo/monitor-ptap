@@ -298,11 +298,11 @@ test('estabilización/llenado reciente y nivel que contradice volumen invalidan 
   for (const history of histories) assert.equal(aplicarTendencia(stock, history, BASE_MS + 5 * UN_MINUTO).horasHasta0, null);
 });
 
-test('mapping de las 16 plantas: cubre 16 tanques, incluidos externos, sin caudales ni válvulas', () => {
+test('mapping de las 14 plantas: cubre 16 tanques, incluidos los lejanos de Soledad, sin caudales ni válvulas', () => {
   const mapping = JSON.parse(readFileSync(join(__dirname, '../config/opc_mapping.json'), 'utf8')) as {
     plants: { plantId: string; signals: { domainKey: string; label?: string; opMin?: number; opMax?: number }[] }[];
   };
-  assert.equal(mapping.plants.length, 16);
+  assert.equal(mapping.plants.length, 14);
   const discovered: string[] = [];
   for (const plant of mapping.plants) {
     const signals: Record<string, SignalDto> = {};

@@ -64,12 +64,15 @@ const INTEGRADAS = ['cabuyo'];
 /** Las que siguen EN INTEGRACIÓN: sin buffers ni señales. */
 const PENDIENTES = IDS.filter((id) => !INTEGRADAS.includes(id));
 
-/** Las 12 que ya estaban, en su orden. El slug es identidad permanente: users.plant, command_log, avisos. */
+/**
+ * Las 10 que ya estaban, en su orden. El slug es identidad permanente: users.plant, command_log, avisos.
+ * San Antonio y El Quijote salieron el 2026-12-04: no son plantas, son tanques lejanos de Soledad.
+ */
 const EN_OPERACION = [
   'voragine', 'soledad', 'montebello', 'cascajal', 'km18', 'alto-los-mangos',
-  'campoalegre', 'pichinde', 'carbonero', 'sirena', 'san-antonio', 'quijote',
+  'campoalegre', 'pichinde', 'carbonero', 'sirena',
 ];
-/** Todas las que tienen buffers de datos: las 12 de siempre y las ya integradas. */
+/** Todas las que tienen buffers de datos: las 10 de siempre y las ya integradas. */
 const CON_BUFFERS = [...EN_OPERACION, ...INTEGRADAS];
 
 /** 48414 y 48433 son de otros tests de servidor local, y los archivos de test corren en paralelo. */
@@ -104,8 +107,8 @@ async function waitFor(pred: () => boolean, timeoutMs = 10_000, stepMs = 20): Pr
 
 test('mapping de PRODUCCIÓN: las 4 plantas nuevas existen, al final y en el orden en que el cliente las nombró', () => {
   const prod = produccion();
-  assert.equal(prod.plants.length, 16, '12 en operación + 4 en integración');
-  assert.deepEqual(prod.plants.slice(0, 12).map((p) => p.plantId), EN_OPERACION, 'las de siempre no se movieron');
+  assert.equal(prod.plants.length, 14, '10 en operación + 4 en integración');
+  assert.deepEqual(prod.plants.slice(0, 10).map((p) => p.plantId), EN_OPERACION, 'las de siempre no se movieron');
   assert.deepEqual(prod.plants.slice(-4).map((p) => p.plantId), IDS);
   for (const p of prod.plants.slice(-4)) {
     assert.equal(p.displayName, NUEVAS[p.plantId]);
@@ -184,7 +187,7 @@ test('validate:mapping, loadMapping() y la resolución de namespaces aceptan una
   assert.deepEqual(validateMapping(schema, prod).errors, [], 'opcBuffers: {} y connection en null son válidos');
 
   const cargado = loadMapping(RUTA_MAPPING);
-  assert.equal(cargado.plants.length, 16);
+  assert.equal(cargado.plants.length, 14);
   for (const id of PENDIENTES) {
     assert.deepEqual(cargado.plants.find((p) => p.plantId === id), { plantId: id, displayName: NUEVAS[id], livenessWindowSec: null });
     assert.equal(cargado.targets.filter((t) => t.plantId === id).length, 0, `${id}: nada que suscribir`);
@@ -457,7 +460,7 @@ function adaptadorFalso(inicial: BridgeStatus) {
   } as unknown as ConnectivityAdapter;
   return {
     adapter,
-    /** Lo que hace el puente real al cambiar de estado: avisa, y el pipeline reconstruye las 16. */
+    /** Lo que hace el puente real al cambiar de estado: avisa, y el pipeline reconstruye las 14. */
     cambiar(nuevo: BridgeStatus): void {
       estado = nuevo;
       alCambiar?.();
@@ -506,9 +509,9 @@ test('integrationPending EN EL SNAPSHOT: lo lleva el primero que se emite y el d
   const sub = pipeline.snapshot$.subscribe((s) => emitidos.push(s));
   pipeline.onModuleInit();
   try {
-    // Primera reconstrucción de las 16 (la que dispara un aviso del puente).
+    // Primera reconstrucción de las 14 (la que dispara un aviso del puente).
     puente.cambiar('Connected');
-    assert.equal(emitidos.length, 16, 'un snapshot por planta');
+    assert.equal(emitidos.length, 14, 'un snapshot por planta');
     assert.deepEqual(emitidos.filter((s) => s.integrationPending === true).map((s) => s.plantId), PENDIENTES);
     for (const id of PENDIENTES) {
       const s = cache.get(id)!;
@@ -530,7 +533,7 @@ test('integrationPending EN EL SNAPSHOT: lo lleva el primero que se emite y el d
     const secuenciaAntes = cache.get('leonera')!.sequence;
     emitidos.length = 0;
     puente.cambiar('Stale');
-    assert.equal(emitidos.length, 16);
+    assert.equal(emitidos.length, 14);
     assert.deepEqual(emitidos.filter((s) => s.integrationPending === true).map((s) => s.plantId), PENDIENTES);
     assert.equal(cache.get('leonera')!.sequence, secuenciaAntes + 1, 'es un snapshot NUEVO, no el de antes');
 

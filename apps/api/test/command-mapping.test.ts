@@ -111,8 +111,7 @@ test('mapping de PRODUCCIÓN: la válvula 1 está en las plantas CON canal de co
   // independiente + MSG al PLC sin errores).
   //
   // El límite que este test protege: SOLO las plantas que tienen buffers intOut+intIn pueden tener
-  // válvula. `san-antonio` y `quijote` NO los tienen (son tanques retransmitidos en el buffer de
-  // Soledad, sin canal propio) → inventarles una válvula escribiría en un buffer inexistente.
+  // válvula → inventársela a una planta sin canal escribiría en un buffer inexistente.
   // Si aparece una writable en una planta sin canal, o de otro tipo, este test debe fallar.
   //
   // Desde el 2026-10-16 La Vorágine, Cascajal y Campoalegre tienen una SEGUNDA válvula accionable: el
@@ -139,9 +138,10 @@ test('mapping de PRODUCCIÓN: la válvula 1 está en las plantas CON canal de co
     ),
     'una valve1 por planta con canal de comando (donde la salida es proporcional, solo como CONSIGNA), la valve2 donde el integrador la entregó, y nada más',
   );
-  assert.equal(conCanal.length, 11, 'hoy son 11 plantas con canal (Cabuyo desde el 2026-11-10; san-antonio y quijote no tienen intOut/intIn)');
-  for (const sinCanal of ['san-antonio', 'quijote']) {
-    assert.ok(!writables.some((w) => w.startsWith(`${sinCanal}/`)), `${sinCanal} NO debe tener válvula: no tiene canal donde escribir`);
+  assert.equal(conCanal.length, 11, 'hoy son 11 plantas con canal (Cabuyo desde el 2026-11-10)');
+  const sinCanal = prod.plants.map((p) => p.plantId).filter((id) => !conCanal.includes(id));
+  for (const id of sinCanal) {
+    assert.ok(!writables.some((w) => w.startsWith(`${id}/`)), `${id} NO debe tener válvula: no tiene canal donde escribir`);
   }
 });
 

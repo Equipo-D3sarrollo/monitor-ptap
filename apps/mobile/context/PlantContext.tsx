@@ -1,7 +1,10 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
 
-/** Las 16 plantas canónicas (slug = identidad única del sistema; ver opc_mapping.json). */
+/**
+ * Las 14 plantas canónicas (slug = identidad única del sistema; ver opc_mapping.json). San Antonio y
+ * El Quijote NO son plantas: son tanques lejanos de Soledad y se ven dentro de su tablero.
+ */
 export interface PlantOption {
   id: string; // slug canónico
   name: string; // displayName provisional
@@ -18,8 +21,6 @@ export const PLANTS: PlantOption[] = [
   { id: 'pichinde', name: 'Pichindé' },
   { id: 'carbonero', name: 'Carbonero' },
   { id: 'sirena', name: 'La Sirena' },
-  { id: 'san-antonio', name: 'San Antonio' },
-  { id: 'quijote', name: 'El Quijote' },
   // En integración (2026-10-19): aún sin señales en el PLC maestro. Mismo orden que el mapping.
   { id: 'cabuyo', name: 'Cabuyo' },
   { id: 'luisa', name: 'La Luisa' },
