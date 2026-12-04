@@ -37,10 +37,13 @@
   "overrides": {
     "deepmerge": "file:vendor/deepmerge",
     "zod": "^4.6.7",
-    "glob": "14.0.2",
-    "minimatch": "11.0.1",
+    "glob": "14.0.7",
+    "minimatch": "11.0.10",
     "multer": "2.5.0",
-    "shell-quote": "1.11.0"
+    "shell-quote": "1.11.0",
+    "engine.io-client": {
+      "ws": "8.23.1"
+    }
   },
   "allowScripts": {
     "argon2@0.45.1": true,
