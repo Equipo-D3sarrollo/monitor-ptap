@@ -25,11 +25,24 @@ import { NotificationRepository, type NewNotification } from './notification.rep
  * planta congelada hace 15 días arrancaría sin historial y no se avisaría nunca. El
  * `SourceTimestamp` es absoluto y sobrevive a los reinicios.
  *
- * Cadencia: se revisa cada `SWEEP_MS`, pero el repositorio deduplica por día, así que un problema
- * que persiste genera **un aviso cada 24 h** — ni uno por ciclo, ni solo uno y nunca más.
+ * Cadencia: se revisa cada `NOTIFY_RANGE_SWEEP_MS` (2 min), pero el repositorio deduplica por día,
+ * así que un problema que persiste genera **un aviso cada 24 h** — ni uno por ciclo, ni solo uno y
+ * nunca más. Tiene variable PROPIA y no `NOTIFY_SWEEP_MS`: esa la comparten el detector de rebose
+ * (que compara un barrido con el anterior para decir «sube») y el observador de válvulas, y bajarla
+ * a 2 min les cambiaría el criterio a ellos.
+ *
+ * **Un pico no avisa.** El aviso de rango sale solo si la señal sigue fuera en
+ * `NOTIFY_RANGE_SWEEPS` (3) barridos SEGUIDOS — unos 4–6 min —; volver al rango, o congelarse,
+ * reinicia la cuenta.
  */
 /** Los niveles de tanque tienen su propio detector, que los interpreta en vez de solo medirlos. */
 const ES_NIVEL_DE_TANQUE = /^tank\d+Level$/;
+/**
+ * Caudales: fuera del rango operativo avisan como `warning`, que respeta el «no molestar». Un caudal
+ * bajo de madrugada es habitual; despertar a alguien por eso enseña a ignorar el teléfono. La
+ * calidad del agua (turbiedad, cloro, pH…) sigue en `critical`.
+ */
+const ES_CAUDAL = /Flow\d*$/;
 
 @Injectable()
 export class StaleDataDetector implements OnModuleInit, OnModuleDestroy {
@@ -39,7 +52,11 @@ export class StaleDataDetector implements OnModuleInit, OnModuleDestroy {
   /** A partir de aquí se considera que el sensor probablemente falla (decisión operativa). */
   private readonly staleHours = Number(process.env.NOTIFY_STALE_HOURS ?? 1);
   /** Cada cuánto se revisa. No define la frecuencia del aviso: eso lo fija la deduplicación diaria. */
-  private readonly sweepMs = Number(process.env.NOTIFY_SWEEP_MS ?? 10 * 60_000);
+  private readonly sweepMs = Number(process.env.NOTIFY_RANGE_SWEEP_MS ?? 2 * 60_000);
+  /** Barridos SEGUIDOS fuera de rango antes de avisar (ver la cabecera). */
+  private readonly rangeSweeps = barridosSeguidos(process.env.NOTIFY_RANGE_SWEEPS);
+  /** `plantId:domainKey` → barridos seguidos fuera de rango. En memoria: un reinicio empieza de cero. */
+  private readonly rachas = new Map<string, number>();
   private readonly retentionDays = Number(process.env.NOTIFY_RETENTION_DAYS ?? 30);
 
   constructor(
@@ -70,8 +87,11 @@ export class StaleDataDetector implements OnModuleInit, OnModuleDestroy {
     try {
       for (const plant of this.pipeline.listPlants()) {
         const snapshot = this.cache.get(plant.plantId);
-        if (!snapshot || snapshot.pending) continue;
-        for (const n of this.detect(plant.displayName, snapshot, now)) {
+        if (!snapshot || snapshot.pending) {
+          this.persistentes(plant.plantId, []);
+          continue;
+        }
+        for (const n of this.persistentes(plant.plantId, this.detect(plant.displayName, snapshot, now))) {
           if (await this.repo.create(n)) created++;
         }
       }
@@ -82,6 +102,26 @@ export class StaleDataDetector implements OnModuleInit, OnModuleDestroy {
       this.logger.error(`barrido fallido: ${err instanceof Error ? err.message : err}`);
     }
     return created;
+  }
+
+  /**
+   * Deja pasar un aviso de rango solo cuando su señal lleva `rangeSweeps` barridos seguidos fuera.
+   * Lo demás (sensor sin refrescar) pasa tal cual. Público para probarlo sin temporizador.
+   */
+  persistentes(plantId: string, avisos: NewNotification[]): NewNotification[] {
+    const fuera = new Set<string>();
+    const out = avisos.filter((n) => {
+      if (n.kind !== 'signal_out_of_range') return true;
+      const clave = `${plantId}:${n.subject}`;
+      fuera.add(clave);
+      const racha = (this.rachas.get(clave) ?? 0) + 1;
+      this.rachas.set(clave, racha);
+      return racha >= this.rangeSweeps;
+    });
+    for (const clave of this.rachas.keys()) {
+      if (clave.startsWith(`${plantId}:`) && !fuera.has(clave)) this.rachas.delete(clave);
+    }
+    return out;
   }
 
   /**
@@ -165,10 +205,11 @@ export class StaleDataDetector implements OnModuleInit, OnModuleDestroy {
         continue;
       }
       const fueraDeRangoFisico = Boolean(signal.outOfRange);
+      const unidad = signal.unit ? ' ' + signal.unit : '';
       const limite = isOutOfOperatingRange(signal)
         ? typeof signal.opMin === 'number' && (signal.value as number) < signal.opMin
-          ? `por debajo del mínimo operativo (${signal.opMin}${signal.unit ? ' ' + signal.unit : ''})`
-          : `por encima del máximo operativo (${signal.opMax}${signal.unit ? ' ' + signal.unit : ''})`
+          ? `por debajo del mínimo operativo (${formatValor(signal.opMin)}${unidad})`
+          : `por encima del máximo operativo (${formatValor(signal.opMax ?? null)}${unidad})`
         : 'fuera del rango físico válido';
       out.push({
         ...base,
@@ -179,12 +220,13 @@ export class StaleDataDetector implements OnModuleInit, OnModuleDestroy {
         // una turbiedad al doble del máximo normativo —agua que está saliendo así hacia las casas
         // ahora mismo— salía en ámbar. Un instrumento roto es un aviso; el proceso fuera de su
         // rango operativo es el que puede hacer daño.
-        severity: fueraDeRangoFisico ? 'warning' : 'critical',
+        severity: fueraDeRangoFisico || ES_CAUDAL.test(domainKey) ? 'warning' : 'critical',
         subject: domainKey,
-        title: fueraDeRangoFisico ? `${label}: lectura imposible` : `${label} fuera de rango`,
+        // Con la planta: un admin recibe avisos de todas y «Caudal de entrada» solo no dice cuál.
+        title: `${displayName}: ${label} ${fueraDeRangoFisico ? '(lectura imposible)' : 'fuera de rango'}`,
         // `.toFixed(2)` porque el valor es un flotante del PLC: sin formatear salía
         // "pH marca 7.319999999999999". Todos los demás textos del sistema ya lo hacían.
-        message: `${label} marca ${formatValor(signal.value)}${signal.unit ? ' ' + signal.unit : ''}, ${limite}.`,
+        message: `${label} marca ${formatValor(signal.value)}${unidad}, ${limite}.`,
         action: fueraDeRangoFisico
           ? 'Ese valor no es físicamente posible: el instrumento o su configuración están mal. Avisa al administrador.'
           : null,
@@ -206,6 +248,12 @@ function signalAgeHours(signal: { ts: string | null }, now: Date): number | null
   return (now.getTime() - t) / 3_600_000;
 }
 
+/** `NOTIFY_RANGE_SWEEPS` mal escrito no puede dejar mudo el aviso: entero ≥ 1 o, si no, 3. */
+export function barridosSeguidos(raw: string | undefined): number {
+  const n = Number(raw ?? 3);
+  return Number.isInteger(n) && n >= 1 ? n : 3;
+}
+
 /** Plural correcto. Sin esto, el primer aviso que alguien lee dice «tiene 1 horas». */
 function plural(n: number, singular: string, plural_: string): string {
   return `${n} ${n === 1 ? singular : plural_}`;
@@ -220,9 +268,9 @@ function humanAge(hours: number): string {
 /**
  * Valor de una señal para mostrar. Los flotantes del PLC arrastran ruido binario y se imprimían
  * crudos: «pH marca 7.319999999999999». Se recortan los decimales sin dejar ceros de adorno, para
- * que un caudal de 23 no salga como «23.00».
+ * que un caudal de 23 no salga como «23.00». Con coma decimal, como el resto de la app.
  */
 function formatValor(value: number | boolean | null): string {
   if (typeof value !== 'number') return String(value);
-  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)));
+  return (Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2)))).replace('.', ',');
 }

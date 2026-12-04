@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PlantSnapshotDto, SignalDto } from '@ptap/shared';
-import { StaleDataDetector } from '../src/modules/notifications/stale-data.detector';
+import { barridosSeguidos, StaleDataDetector } from '../src/modules/notifications/stale-data.detector';
 
 const NOW = new Date('2026-08-05T23:00:00.000Z');
 
@@ -193,7 +193,7 @@ test('el valor se formatea: nada de flotantes crudos del PLC en pantalla', () =>
     snapshot({ ph: signal({ value: 7.319999999999999, opMax: 7, label: 'pH' }) }),
     NOW,
   );
-  assert.match(out[0].message, /pH marca 7\.32 /, out[0].message);
+  assert.match(out[0].message, /pH marca 7,32 /, out[0].message);
 });
 
 test('una señal sin etiqueta NO se publica: callar es mejor que enseñar un domainKey', () => {
@@ -254,3 +254,46 @@ test('el VOLUMEN de tanque sí sigue en el aviso genérico (solo se excluye el n
   assert.equal(out.length, 1);
   assert.equal(out[0].subject, 'tank1Volume');
 });
+
+// ── Aviso de rango de los operadores (2026-12-04) ──
+
+test('el título dice la PLANTA: un admin recibe avisos de todas', () => {
+  const out = detector().detect('Montebello', snapshot({ inletFlow1: signal({ value: 5, opMin: 8, label: 'Caudal de entrada 1' }) }), NOW);
+  assert.equal(out[0].title, 'Montebello: Caudal de entrada 1 fuera de rango');
+  assert.match(out[0].message, /marca 5 .*mínimo operativo \(8/);
+});
+
+test('caudal fuera de rango → warning (respeta el «no molestar»); turbiedad → critical', () => {
+  const caudal = detector().detect('Sirena', snapshot({ inletFlow1: signal({ value: 30, opMax: 25, label: 'Caudal de entrada' }) }), NOW);
+  assert.equal(caudal[0].severity, 'warning');
+  const turbiedad = detector().detect('Sirena', snapshot({ outletTurbidity: signal({ value: 2.5, opMax: 2, label: 'Turbiedad de salida' }) }), NOW);
+  assert.equal(turbiedad[0].severity, 'critical');
+  assert.match(turbiedad[0].message, /marca 2,5 .*máximo operativo \(2/, 'coma decimal');
+});
+
+test('CLAVE: un pico no avisa; 3 barridos seguidos fuera sí; volver al rango reinicia la cuenta', () => {
+  const d = detector();
+  const fuera = () => d.detect('Sirena', snapshot({ inletFlow1: signal({ value: 30, opMax: 25, label: 'Caudal de entrada' }) }, 'sirena'), NOW);
+  const dentro = () => d.detect('Sirena', snapshot({ inletFlow1: signal({ value: 20, opMax: 25, label: 'Caudal de entrada' }) }, 'sirena'), NOW);
+  const pasan = (avisos: ReturnType<typeof fuera>) => d.persistentes('sirena', avisos).length;
+
+  assert.equal(pasan(fuera()), 0, '1.º barrido: puede ser un pico');
+  assert.equal(pasan(fuera()), 0, '2.º');
+  assert.equal(pasan(dentro()), 0, 'vuelve al rango: la cuenta se reinicia');
+  assert.equal(pasan(fuera()), 0);
+  assert.equal(pasan(fuera()), 0);
+  assert.equal(pasan(fuera()), 1, '3 seguidos: ya no es un pico');
+});
+
+test('la persistencia no retrasa el aviso de sensor sin refrescar', () => {
+  const d = detector();
+  const avisos = d.detect('Montebello', snapshot({ inletFlow1: signal({ ts: hoursAgo(17) }) }), NOW);
+  assert.equal(d.persistentes('montebello', avisos).length, 1);
+});
+
+test('NOTIFY_RANGE_SWEEPS mal escrito no deja mudo el aviso', () => {
+  assert.equal(barridosSeguidos(undefined), 3);
+  assert.equal(barridosSeguidos('5'), 5);
+  for (const malo of ['abc', '0', '-2', '1.5', '']) assert.equal(barridosSeguidos(malo), 3, malo);
+});
+
