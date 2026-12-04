@@ -16,6 +16,7 @@ import {
   CANALES_AQUORA,
   CANALES_RETIRADOS,
   esFaltaDeFirebase,
+  rutaDelToque,
   estadoTrasRegistro,
   textoDePrueba,
 } from './push-rules';
@@ -76,4 +77,14 @@ test('aviso de prueba: cada respuesta del servidor tiene su mensaje', () => {
     /a 1 de tus 2 teléfonos/,
   );
   assert.equal(textoDePrueba({ pushActivo: true, telefonos: 1, enviados: 0, fallidos: 1 }).tipo, 'error');
+});
+
+test('tocar un aviso de planta lleva a Alertas; la actualización y la prueba, no', () => {
+  assert.equal(rutaDelToque({ tag: 'n-42', plantId: 'sirena' }), '/alertas');
+  assert.equal(rutaDelToque({ tag: 'resumen' }), '/alertas');
+  assert.equal(rutaDelToque({ tag: 'app-update', downloadUrl: 'https://x' }), null);
+  assert.equal(rutaDelToque({ tag: 'prueba' }), null);
+  assert.equal(rutaDelToque({ tag: 'n-' }), null);
+  assert.equal(rutaDelToque(null), null);
+  assert.equal(rutaDelToque({}), null);
 });

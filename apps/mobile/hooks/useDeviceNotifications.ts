@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
+import { router } from 'expo-router';
 import type { PruebaPushDto } from '@ptap/shared';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -15,7 +16,7 @@ import {
   UPDATE_TAG,
 } from '../services/notification-sync';
 import { escucharCambiosDeToken, probarPush, registrarPush } from '../services/push-registration';
-import type { EstadoPush } from '../services/push-rules';
+import { rutaDelToque, type EstadoPush } from '../services/push-rules';
 import {
   isNotificationSession,
   notificationSession,
@@ -184,8 +185,8 @@ export function useDeviceNotifications(): {
    * Que tocar el aviso de actualización lleve DIRECTO a la descarga.
    *
    * Sin esto, tocarlo solo abre la app y hay que encontrar el banner: tres pasos para algo que
-   * debería ser uno. Actúa **solo** sobre el aviso de actualización (`UPDATE_TAG`) — los avisos de
-   * planta siguen comportándose igual, abriendo la app sin más.
+   * debería ser uno. El aviso de actualización (`UPDATE_TAG`) abre la descarga; un aviso de planta
+   * lleva a Alertas (`rutaDelToque`), como ya hace la web.
    *
    * Se atienden DOS caminos, y el segundo es el que se olvida: el listener solo capta el toque si el
    * proceso está vivo. Si Android había matado la app, el toque la arranca en frío y ese evento ya
@@ -203,6 +204,12 @@ export function useDeviceNotifications(): {
     const abrirSiEsActualizacion = (datos: unknown, id: string): void => {
       if (toquesAtendidos.has(id)) return;
       const d = (datos ?? {}) as Record<string, unknown>;
+      const ruta = rutaDelToque(d);
+      if (ruta) {
+        toquesAtendidos.add(id);
+        router.push(ruta);
+        return;
+      }
       if (d.tag !== UPDATE_TAG) return;
       toquesAtendidos.add(id);
       if (typeof d.downloadUrl === 'string') void Linking.openURL(d.downloadUrl);

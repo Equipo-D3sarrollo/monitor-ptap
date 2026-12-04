@@ -1,4 +1,4 @@
-import { CANAL_AVISOS, CANAL_CRITICAS, type PruebaPushDto } from '@ptap/shared';
+import { CANAL_AVISOS, CANAL_CRITICAS, ETIQUETA_RESUMEN, type PruebaPushDto } from '@ptap/shared';
 
 /**
  * Reglas del push que no dependen de React Native ni de Expo.
@@ -121,4 +121,15 @@ export function textoDePrueba(r: PruebaPushDto): { tipo: 'success' | 'info' | 'e
     titulo: 'No se pudo enviar el aviso de prueba',
     mensaje: 'Google rechazó el envío. Cierra y vuelve a abrir la aplicación para registrar de nuevo el teléfono.',
   };
+}
+
+/**
+ * Adónde lleva TOCAR un aviso de planta en Android: a Alertas, donde está el aviso completo. Igual que
+ * en web (el service worker abre `/alertas`). Un aviso de planta lleva la etiqueta `n-<id>` (push y
+ * consulta de respaldo) o `resumen`; el aviso de actualización y la prueba no llevan a ninguna parte.
+ */
+export function rutaDelToque(datos: unknown): '/alertas' | null {
+  const tag = (datos as { tag?: unknown } | null)?.tag;
+  if (typeof tag !== 'string') return null;
+  return /^n-\d+$/.test(tag) || tag === ETIQUETA_RESUMEN ? '/alertas' : null;
 }

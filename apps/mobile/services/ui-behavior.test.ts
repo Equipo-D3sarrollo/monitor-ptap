@@ -708,6 +708,8 @@ test('push presentation follows the current session and permission without reviv
       getPermission: async () => permission,
       requestPermission: async () => permission,
     },
+    'expo-router': { router: { push() {} } },
+    '../services/push-rules': { rutaDelToque: () => null },
     '../services/notification-sync': {},
     '../services/notification-session': {
       notificationSession: () => ({ token, generation }),

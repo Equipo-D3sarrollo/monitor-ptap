@@ -394,6 +394,8 @@ test('account change during permission prompt cannot register or update departed
         getPermission: async () => 'granted',
         requestPermission: () => permission.promise,
       },
+      'expo-router': { router: { push() {} } },
+      '../services/push-rules': { rutaDelToque: () => null },
       '../services/notification-sync': {},
       '../services/notification-session': {
         notificationSession: () => ({ token: 'A' }),
