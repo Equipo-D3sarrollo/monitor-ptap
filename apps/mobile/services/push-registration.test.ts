@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import ts from 'typescript';
+import * as profileValidation from './profile-validation';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -142,7 +143,7 @@ test('permission request awaits Android channel creation', async () => {
 test('captured device-session 401 does not revoke the currently logged-in account', async () => {
   let unauthorized = 0;
   let authorization = '';
-  const api = load('./api.ts', { 'expo-constants': { expoConfig: { extra: { apiBaseUrl: 'https://synthetic.invalid' } } } }, {
+  const api = load('./api.ts', { 'expo-constants': { expoConfig: { extra: { apiBaseUrl: 'https://synthetic.invalid' } } }, './profile-validation': profileValidation }, {
     fetch: async (_url: string, options: any) => { authorization = options.headers.Authorization; return { status: 401, ok: false }; },
   });
   api.setAuthToken('new-session'); api.setOnUnauthorized(() => unauthorized++);

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ROLES } from '@ptap/shared';
+import { nameSchema, phoneSchema } from '../../infrastructure/validation/user-fields.schema';
 
 /** Cambio de rol (solo Admin, permiso `assign_roles`). */
 export const updateRoleSchema = z
@@ -18,6 +19,20 @@ export const updateActiveSchema = z
   .strict();
 
 export type UpdateActiveDto = z.infer<typeof updateActiveSchema>;
+
+/**
+ * Datos de contacto PROPIOS (`PATCH /api/users/me`, cualquier usuario autenticado). Solo nombre y
+ * celular, con las reglas del registro. `.strict()`: mandar `email`, `role`, `plant` o `id` es un
+ * 400, no un campo ignorado — quien lo intente debe enterarse de que no se cambió.
+ */
+export const updateMeSchema = z
+  .object({
+    name: nameSchema,
+    phone: phoneSchema,
+  })
+  .strict();
+
+export type UpdateMeDto = z.infer<typeof updateMeSchema>;
 
 /**
  * Filtros del listado de administración (query string). Todo opcional: sin parámetros, el

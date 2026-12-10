@@ -3,6 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '../../components/AppIcon';
 import { router } from 'expo-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PERMISSIONS,
   PERMISSION_LABELS,
@@ -19,6 +20,9 @@ import { AppUpdateBanner } from '../../components/AppUpdateBanner';
 import { ThemePreferenceCard } from '../../components/ThemePreferenceCard';
 import { runningVersion } from '../../services/app-release';
 import { estilosConTema, useTheme } from '../../context/ThemeContext';
+import { EditarMisDatosDialog } from '../../components/EditarMisDatosDialog';
+import { fetchMe, type UserSummary } from '../../services/users';
+import { toast } from '../../services/toast-store';
 
 /**
  * Ajustes / Configuración. Además de los datos de la cuenta, muestra la MATRIZ DE PERMISOS
@@ -31,7 +35,18 @@ import { estilosConTema, useTheme } from '../../context/ThemeContext';
 export default function AjustesScreen() {
   const { t } = useTheme();
   const styles = useStyles();
-  const { user, token, logout, hasPermission } = useAuth();
+  const { user, token, logout, updateUser, hasPermission } = useAuth();
+  const queryClient = useQueryClient();
+  // El celular no viaja en el token: sale de GET /api/users/me.
+  const meQuery = useQuery({ queryKey: ['me', user?.id], queryFn: fetchMe, enabled: !!user });
+  const [editando, setEditando] = useState(false);
+
+  async function onDatosGuardados(updated: UserSummary) {
+    queryClient.setQueryData(['me', user?.id], updated);
+    await updateUser({ name: updated.name });
+    setEditando(false);
+    toast.success('Datos actualizados');
+  }
 
   const roleColor = user ? ROLE_COLORS[user.role] : t.antPrimario;
   const allowed = PERMISSIONS.filter((p) => (user ? hasPermission(p) : false));
@@ -76,11 +91,38 @@ export default function AjustesScreen() {
             <Text style={styles.rowLabel}>Planta</Text>
             <Text style={styles.rowValue}>{user?.plant ?? '—'}</Text>
           </View>
+
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Celular</Text>
+            <Text style={styles.rowValue}>
+              {meQuery.data?.phone ?? (meQuery.isLoading ? 'Cargando…' : '—')}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={[styles.editBtn, !meQuery.data && styles.editBtnOff]}
+            onPress={() => setEditando(true)}
+            disabled={!meQuery.data}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !meQuery.data }}
+            accessibilityLabel="Editar mis datos: nombre y celular"
+          >
+            <Ionicons name="create-outline" size={18} color={t.antPrimario} />
+            <Text style={styles.editBtnText}>Editar mis datos</Text>
+          </TouchableOpacity>
+          {meQuery.isError && (
+            <Text style={styles.roleDesc}>No se pudieron cargar tus datos. Vuelve a abrir Ajustes para reintentar.</Text>
+          )}
         </View>
 
         <Text style={styles.hint}>
-          Tu rol lo asigna un administrador; no se puede cambiar desde aquí.
+          Tu correo, rol y planta los gestiona un administrador.
         </Text>
+
+        {editando && meQuery.data && (
+          <EditarMisDatosDialog me={meQuery.data} onSaved={onDatosGuardados} onCancel={() => setEditando(false)} />
+        )}
 
         {/* ── Versión de la app ──────────────────────────────────── */}
         <Text style={styles.sectionTitle}>Aplicación</Text>
@@ -347,5 +389,18 @@ const useStyles = estilosConTema((t) => ({
     borderWidth: 1,
     borderColor: t.critico + '55',
   },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 14,
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: t.antPrimario + '55',
+  },
+  editBtnOff: { opacity: 0.5 },
+  editBtnText: { color: t.antPrimario, fontSize: 14, fontWeight: '700' },
   logoutText: { color: t.critico, fontSize: 14, fontWeight: '700' },
 }));

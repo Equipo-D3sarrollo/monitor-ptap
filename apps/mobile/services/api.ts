@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { messageFromErrorBody } from './profile-validation';
 import type { AuthUser, PlantSnapshotDto, PlantBasicStatusDto, PlantListItem, ValveCommandResult, RouteHistorySummary } from '@ptap/shared';
 
 export type { AuthUser, ValveCommandResult, RouteHistorySummary };
@@ -70,11 +71,10 @@ export type {
   PlantListItem,
 } from '@ptap/shared';
 
-/** Mensaje de error del backend (Nest devuelve { message }), o un fallback legible. */
+/** Mensaje de error del backend ({ message } o { formErrors, fieldErrors } de zod), o un fallback legible. */
 async function errorMessage(res: Response, path: string): Promise<string> {
   try {
-    const body = (await res.json()) as { message?: string | string[] };
-    const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message;
+    const msg = messageFromErrorBody(await res.json());
     if (msg) return msg;
   } catch {
     /* respuesta sin JSON */

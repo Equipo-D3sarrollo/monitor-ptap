@@ -8,15 +8,18 @@ import { PermissionGuard } from '../auth/guards/permission.guard';
 import {
   listUsersQuerySchema,
   updateActiveSchema,
+  updateMeSchema,
   updateRoleSchema,
   type ListUsersQueryDto,
   type UpdateActiveDto,
+  type UpdateMeDto,
   type UpdateRoleDto,
 } from './user.dto';
 import { UsersService, type AdminActor } from './users.service';
 
 /**
- * Administración de usuarios. Reservada al Administrador por la matriz oficial, expresada
+ * Administración de usuarios. Reservada al Administrador por la matriz oficial (salvo `me`, los
+ * datos propios de cualquier usuario autenticado), expresada
  * con los permisos granulares de @ptap/shared: `manage_users` (ver/activar) y `assign_roles`
  * (cambiar rol). Ningún otro rol los tiene → civil/operador/jefe reciben 403.
  * Los accesos (permitidos y denegados) los audita AuditMiddleware; los cambios de rol/estado
@@ -50,6 +53,24 @@ export class UsersController {
       ...(query.limit !== undefined ? { limit: query.limit } : {}),
     });
     return { users, total, page: query.page, limit: query.limit };
+  }
+
+  /**
+   * Los datos PROPIOS de quien llama. Sin `@RequirePermission`: cualquier usuario autenticado y
+   * activo (JwtAuthGuard relee la cuenta en cada petición). El id sale siempre del JWT.
+   * Van ANTES de las rutas `:id/...` para que `me` nunca se lea como un id.
+   */
+  @Get('me')
+  async getMe(@Req() request: AuthenticatedRequest): Promise<UserSummary> {
+    return this.usersService.getMe(actorOf(request));
+  }
+
+  @Patch('me')
+  async updateMe(
+    @Body(new ZodValidationPipe(updateMeSchema)) dto: UpdateMeDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<UserSummary> {
+    return this.usersService.updateMe(actorOf(request), dto);
   }
 
   @Patch(':id/role')

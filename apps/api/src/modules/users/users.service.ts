@@ -1,4 +1,11 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { Role, UserSummary } from '@ptap/shared';
 import { AuditLogService } from '../../infrastructure/audit/audit-log.service';
 import { UsersRepository, type UserListFilter, type UserListResult } from './users.repository';
@@ -113,6 +120,54 @@ export class UsersService {
     });
 
     return { ...target, isActive };
+  }
+
+  /** Los datos de quien llama (`GET /api/users/me`). El id sale SIEMPRE del JWT. */
+  async getMe(actor: AdminActor): Promise<UserSummary> {
+    return this.requireUser(this.selfId(actor));
+  }
+
+  /**
+   * Nombre y celular PROPIOS (`PATCH /api/users/me`). Cualquier rol puede hacerlo: son sus datos de
+   * contacto, no permisos. El id sale del JWT, nunca del body (que además es `.strict()`).
+   * Sin cambios no escribe ni audita; con cambios, la auditoría lleva solo lo que cambió.
+   */
+  async updateMe(actor: AdminActor, profile: { name: string; phone: string }): Promise<UserSummary> {
+    const id = this.selfId(actor);
+    const current = await this.requireUser(id);
+
+    const from: Partial<Record<'name' | 'phone', string | null>> = {};
+    const to: Partial<Record<'name' | 'phone', string>> = {};
+    if (current.name !== profile.name) {
+      from.name = current.name;
+      to.name = profile.name;
+    }
+    if (current.phone !== profile.phone) {
+      from.phone = current.phone;
+      to.phone = profile.phone;
+    }
+    if (Object.keys(to).length === 0) return current; // no-op: no ensucia la auditoría
+
+    await this.users.updateProfile(id, profile);
+    await this.auditLog.record({
+      eventType: 'user.profile_updated',
+      userId: actor.userId,
+      userEmail: actor.userEmail,
+      role: actor.role,
+      ip: actor.ip,
+      method: 'PATCH',
+      path: '/api/users/me',
+      statusCode: 200,
+      detail: { targetUserId: id, from, to },
+    });
+
+    return { ...current, ...profile };
+  }
+
+  /** El guard ya exige el JWT; esto solo protege de un controlador mal cableado. */
+  private selfId(actor: AdminActor): string {
+    if (!actor.userId) throw new UnauthorizedException('Falta autenticación');
+    return actor.userId;
   }
 
   private async requireUser(id: string): Promise<UserSummary> {

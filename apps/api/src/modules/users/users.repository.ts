@@ -230,6 +230,11 @@ export class UsersRepository {
     await this.pool.query('UPDATE users SET role = ? WHERE id = ?', [role, id]);
   }
 
+  /** Datos de contacto propios (nombre y celular). Correo, rol y planta no se tocan aquí. */
+  async updateProfile(id: string, profile: { name: string; phone: string }): Promise<void> {
+    await this.pool.query('UPDATE users SET name = ?, phone = ? WHERE id = ?', [profile.name, profile.phone, id]);
+  }
+
   async setActive(id: string, isActive: boolean): Promise<void> {
     await this.pool.query('UPDATE users SET is_active = ? WHERE id = ?', [isActive ? 1 : 0, id]);
   }

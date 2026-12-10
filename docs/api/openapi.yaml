@@ -233,6 +233,50 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /api/users/me:
+    get:
+      summary: Mis datos
+      operationId: getMe
+      tags: [users]
+      description: >
+        Cualquier usuario autenticado (también civil). Devuelve SU propia cuenta; el id sale del
+        JWT. Incluye el celular, que el token no trae.
+      responses:
+        '200':
+          description: Mi cuenta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      summary: Editar mis datos (nombre y celular)
+      operationId: updateMe
+      tags: [users]
+      description: >
+        Cualquier usuario autenticado edita SU nombre y celular; el id sale siempre del JWT, nunca del
+        body. Correo, rol y planta NO se editan aquí: mandarlos (o `id`) da 400, no se ignoran.
+        Mismas reglas que el registro: el nombre se guarda en MAYÚSCULAS. Audita
+        `user.profile_updated` con de→a de los campos que cambiaron; si nada cambió, no escribe ni audita.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, phone]
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120, description: 'Letras, espacios, punto, apóstrofo y guion. Sin URLs.' }
+                phone: { type: string, pattern: '^\d{10}$', example: '3001112233' }
+      responses:
+        '200':
+          description: Cuenta actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserSummary' }
+        '400': { description: 'Nombre o celular inválidos, o campos no permitidos. Cuerpo `{formErrors, fieldErrors}`.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /api/users/{id}/role:
     patch:
       summary: Asignar rol a un usuario

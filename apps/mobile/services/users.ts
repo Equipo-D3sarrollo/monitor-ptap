@@ -43,6 +43,16 @@ export async function updateUserRole(id: string, role: Role): Promise<UserSummar
   return patchJson<UserSummary>(`/api/users/${id}/role`, { role });
 }
 
+/** Mi propia cuenta (cualquier rol). Trae el celular, que el token no lleva. */
+export async function fetchMe(): Promise<UserSummary> {
+  return getJson<UserSummary>('/api/users/me');
+}
+
+/** Edito MI nombre y celular. El id lo pone el servidor desde el token. */
+export async function updateMe(profile: { name: string; phone: string }): Promise<UserSummary> {
+  return patchJson<UserSummary>('/api/users/me', { name: profile.name.trim(), phone: profile.phone.trim() });
+}
+
 /** Activa/desactiva una cuenta (un usuario inactivo no puede iniciar sesión). */
 export async function setUserActive(id: string, isActive: boolean): Promise<UserSummary> {
   return patchJson<UserSummary>(`/api/users/${id}/active`, { isActive });

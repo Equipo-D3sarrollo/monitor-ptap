@@ -32,6 +32,8 @@ interface AuthContextType {
   isLoading: boolean;
   login: (token: string, user: AuthUser, remember?: boolean) => Promise<void>;
   logout: () => Promise<void>;
+  /** Aplica a la sesión abierta los datos que el usuario acaba de editar (p. ej. su nombre). */
+  updateUser: (changes: Partial<Pick<AuthUser, 'name'>>) => Promise<void>;
   hasPermission: (perm: Permission) => boolean;
 }
 
@@ -190,6 +192,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [queryClient],
   );
 
+  // Solo reescribe la copia persistida si ya existía: con "recordarme" apagado no se guarda nada.
+  // Va en la cola de `sessionWrites` y comprueba la transición para no revivir una sesión cerrada.
+  const updateUser = useCallback(async (changes: Partial<Pick<AuthUser, 'name'>>) => {
+    const expected = transition.current;
+    setUser((prev) => (prev ? { ...prev, ...changes } : prev));
+    sessionWrites.current = sessionWrites.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (expected !== transition.current) return;
+        const stored = await storage.getItem(USER_KEY);
+        if (!stored || expected !== transition.current) return;
+        await storage.setItem(USER_KEY, JSON.stringify({ ...(JSON.parse(stored) as AuthUser), ...changes }));
+      });
+    await sessionWrites.current;
+  }, []);
+
   const hasPermission = useCallback(
     (perm: Permission): boolean => (user ? checkPermission(user.role, perm) : false),
     [user],
@@ -200,8 +218,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // incluida la cáscara de pestañas. Con `login`/`logout`/`hasPermission` estables, el valor solo
   // cambia cuando cambia de verdad la sesión.
   const value = useMemo(
-    () => ({ token, user, isLoading, login, logout, hasPermission }),
-    [token, user, isLoading, login, logout, hasPermission],
+    () => ({ token, user, isLoading, login, logout, updateUser, hasPermission }),
+    [token, user, isLoading, login, logout, updateUser, hasPermission],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

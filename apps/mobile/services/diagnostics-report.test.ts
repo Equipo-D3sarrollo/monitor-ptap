@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import ts from 'typescript';
+import * as profileValidation from './profile-validation';
 import type { PlantReport } from './api';
 import { plantReportSections } from './plant-report';
 
@@ -91,7 +92,7 @@ test('historic buffer timestamps do not turn frozen or disconnected data green',
 
 test('plant request encodes the id and never activates a deep PLC read', async () => {
   let requested = '';
-  const api = load('./api.ts', { 'expo-constants': { expoConfig: { extra: { apiBaseUrl: 'http://api' } } } }, {
+  const api = load('./api.ts', { 'expo-constants': { expoConfig: { extra: { apiBaseUrl: 'http://api' } } }, './profile-validation': profileValidation }, {
     fetch: async (url: string) => { requested = url; return { ok: true, status: 200, json: async () => report }; },
   });
   await api.fetchPlantReport('plant/one');
