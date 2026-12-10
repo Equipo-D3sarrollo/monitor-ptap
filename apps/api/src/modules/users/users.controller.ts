@@ -7,10 +7,12 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../auth/guards/permission.guard';
 import {
   listUsersQuerySchema,
+  resetPasswordSchema,
   updateActiveSchema,
   updateMeSchema,
   updateRoleSchema,
   type ListUsersQueryDto,
+  type ResetPasswordDto,
   type UpdateActiveDto,
   type UpdateMeDto,
   type UpdateRoleDto,
@@ -91,6 +93,17 @@ export class UsersController {
     @Req() request: AuthenticatedRequest,
   ): Promise<UserSummary> {
     return this.usersService.changeActive(id, dto.isActive, actorOf(request));
+  }
+
+  /** Restablecer contraseña (solo civil/operador). Rate limit propio en main.ts. */
+  @Patch(':id/password')
+  @RequirePermission('manage_users')
+  async resetPassword(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(resetPasswordSchema)) dto: ResetPasswordDto,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<UserSummary> {
+    return this.usersService.resetPassword(id, dto.password, actorOf(request));
   }
 }
 

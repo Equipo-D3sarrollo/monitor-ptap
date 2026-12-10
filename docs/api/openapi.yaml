@@ -346,6 +346,47 @@ paths:
         '403': { description: Sin permiso `manage_users`, o intento de desactivar a otro admin (AUT-14) }
         '404': { description: Usuario no encontrado }
 
+  /api/users/{id}/password:
+    patch:
+      summary: Restablecer la contraseña de un usuario
+      operationId: resetUserPassword
+      tags: [users]
+      description: >
+        Requiere el permiso `manage_users` (solo admin). Para quien olvidó su contraseña (no hay
+        correo de recuperación): el admin fija una nueva y se la entrega por un canal seguro.
+        Solo sobre cuentas **civil u operador** (jefe o admin → 403); no sobre la propia (400).
+        Mismas reglas de contraseña que el registro. Se guarda con Argon2id + pepper. Audita
+        `user.password_reset` con el usuario afectado, sin la contraseña ni el hash. Tiene rate limit
+        propio (misma configuración que el login: `LOGIN_RATE_LIMIT_WINDOW_MS` / `LOGIN_RATE_LIMIT_MAX`).
+        Las sesiones ya abiertas del usuario siguen válidas hasta que caduque su token (8 h).
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              additionalProperties: false
+              properties:
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  maxLength: 200
+                  description: Al menos una minúscula, una mayúscula, un dígito y un símbolo.
+      responses:
+        '200':
+          description: Contraseña cambiada. Devuelve el usuario (sin contraseña ni hash).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserSummary' }
+        '400': { description: 'Contraseña débil, campos no permitidos (`{formErrors, fieldErrors}`), o es la propia cuenta' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Sin permiso `manage_users`, o el usuario es jefe o admin }
+        '404': { description: Usuario no encontrado }
+        '429': { description: Demasiados intentos; espera y vuelve a intentar }
+
   # ── PLANTS (telemetría) ─────────────────────────────────────────────────────
   /api/plants:
     get:

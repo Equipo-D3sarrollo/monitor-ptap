@@ -37,6 +37,14 @@ async function bootstrap() {
   app.use('/api/auth/login', authLimiter);
   app.use('/api/auth/register', authLimiter);
   app.use('/api/auth/resend-verification', authLimiter);
+  // Restablecer contraseña: misma config que el login, pero contador PROPIO (otra instancia), para
+  // que un admin restableciendo varias cuentas no gaste el cupo de login de esa IP ni al revés.
+  app.use('/api/users/:id/password', rateLimit({
+    validate: { xForwardedForHeader: false },
+    windowMs: hardening.loginRateLimit.windowMs,
+    max: hardening.loginRateLimit.max,
+    skip: (req) => req.method === 'OPTIONS',
+  }));
   app.use('/api/plants/:plantId/commands', commandRateLimiter(hardening.commandRateLimit, app.get(AuditLogService)));
   if (hardening.corsOrigins) {
     app.enableCors({ origin: hardening.corsOrigins, credentials: true });

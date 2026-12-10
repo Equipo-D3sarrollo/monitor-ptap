@@ -21,6 +21,17 @@ export function validateProfile(name: string, phone: string): ProfileFieldErrors
   return errors;
 }
 
+/** Espejo de `passwordSchema` del API. Devuelve el primer incumplimiento, o null si es válida. */
+export function validatePassword(password: string): string | null {
+  if (password.length < 8) return 'La contraseña debe tener al menos 8 caracteres';
+  if (password.length > 200) return 'La contraseña no puede pasar de 200 caracteres';
+  if (!/[a-z]/.test(password)) return 'La contraseña debe incluir al menos una minúscula';
+  if (!/[A-Z]/.test(password)) return 'La contraseña debe incluir al menos una mayúscula';
+  if (!/\d/.test(password)) return 'La contraseña debe incluir al menos un dígito';
+  if (!/[^A-Za-z0-9]/.test(password)) return 'La contraseña debe incluir al menos un símbolo';
+  return null;
+}
+
 /**
  * Texto legible de un cuerpo de error del API. Nest manda `{ message }`; el `ZodValidationPipe`
  * manda `{ formErrors, fieldErrors }` sin `message`. Devuelve null si no hay nada que mostrar.

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Role, UserSummary } from '@ptap/shared';
 import { AuditLogService } from '../../infrastructure/audit/audit-log.service';
+import { PasswordHashingService } from '../auth/password-hashing.service';
 import { UsersRepository, type UserListFilter, type UserListResult } from './users.repository';
 
 /** Quién ejecuta la acción (del JWT + IP), para la trazabilidad. */
@@ -38,6 +39,7 @@ export class UsersService {
   constructor(
     @Inject(UsersRepository) private readonly users: UsersRepository,
     @Inject(AuditLogService) private readonly auditLog: AuditLogService,
+    @Inject(PasswordHashingService) private readonly passwordHashing: PasswordHashingService,
   ) {}
 
   async list(filter: UserListFilter = {}): Promise<UserListResult> {
@@ -120,6 +122,37 @@ export class UsersService {
     });
 
     return { ...target, isActive };
+  }
+
+  /**
+   * El admin fija una contraseña nueva a quien la olvidó (no hay correo de recuperación). Solo sobre
+   * cuentas civil u operador: jefe y admin quedan fuera para que una sesión de admin robada no
+   * pueda apoderarse de las cuentas con más permisos. Tampoco la propia (para eso está el login).
+   * La auditoría NUNCA lleva la contraseña ni el hash.
+   */
+  async resetPassword(targetId: string, password: string, actor: AdminActor): Promise<UserSummary> {
+    const target = await this.requireUser(targetId);
+    if (actor.userId === targetId) {
+      throw new BadRequestException('No puedes restablecer tu propia contraseña desde aquí.');
+    }
+    if (target.role !== 'civil' && target.role !== 'operador') {
+      throw new ForbiddenException('Solo se puede restablecer la contraseña de cuentas civil u operador.');
+    }
+
+    const { passwordHash, pepperVersion } = await this.passwordHashing.hashPassword(password);
+    await this.users.updatePassword(targetId, passwordHash, pepperVersion);
+    await this.auditLog.record({
+      eventType: 'user.password_reset',
+      userId: actor.userId,
+      userEmail: actor.userEmail,
+      role: actor.role,
+      ip: actor.ip,
+      method: 'PATCH',
+      path: `/api/users/${targetId}/password`,
+      statusCode: 200,
+      detail: { targetUserId: targetId, targetEmail: target.email, targetRole: target.role },
+    });
+    return target;
   }
 
   /** Los datos de quien llama (`GET /api/users/me`). El id sale SIEMPRE del JWT. */

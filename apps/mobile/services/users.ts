@@ -53,6 +53,11 @@ export async function updateMe(profile: { name: string; phone: string }): Promis
   return patchJson<UserSummary>('/api/users/me', { name: profile.name.trim(), phone: profile.phone.trim() });
 }
 
+/** El admin fija una contraseña nueva (solo civil u operador; el backend lo exige). */
+export async function resetUserPassword(id: string, password: string): Promise<UserSummary> {
+  return patchJson<UserSummary>(`/api/users/${id}/password`, { password });
+}
+
 /** Activa/desactiva una cuenta (un usuario inactivo no puede iniciar sesión). */
 export async function setUserActive(id: string, isActive: boolean): Promise<UserSummary> {
   return patchJson<UserSummary>(`/api/users/${id}/active`, { isActive });

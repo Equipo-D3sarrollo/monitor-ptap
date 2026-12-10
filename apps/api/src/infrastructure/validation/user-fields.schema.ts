@@ -38,3 +38,13 @@ export const nameSchema = z
 // Celular OBLIGATORIO y de EXACTAMENTE 10 dígitos: la aprobación manual del admin necesita un
 // contacto real para verificar a la persona (no hay verificación por correo/SMS).
 export const phoneSchema = z.string().trim().regex(PHONE_10, 'El celular debe tener exactamente 10 dígitos');
+
+// Contraseña: la del registro y la que fija un admin al restablecerla. Sin trim: los espacios cuentan.
+export const passwordSchema = z
+  .string()
+  .min(8, 'La contraseña debe tener al menos 8 caracteres')
+  .max(200)
+  .refine((v) => /[a-z]/.test(v), 'La contraseña debe incluir al menos una minúscula')
+  .refine((v) => /[A-Z]/.test(v), 'La contraseña debe incluir al menos una mayúscula')
+  .refine((v) => /\d/.test(v), 'La contraseña debe incluir al menos un dígito')
+  .refine((v) => /[^A-Za-z0-9]/.test(v), 'La contraseña debe incluir al menos un símbolo');

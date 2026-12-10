@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { loadMapping } from '../../../infrastructure/connectivity/mapping/opc-mapping.loader';
-import { nameSchema, phoneSchema } from '../../../infrastructure/validation/user-fields.schema';
+import { nameSchema, passwordSchema, phoneSchema } from '../../../infrastructure/validation/user-fields.schema';
 
 /**
  * Registro público. `.strict()` es una decisión de SEGURIDAD, no de estilo: si el cliente
@@ -61,14 +61,7 @@ export const registerSchema = z
       .max(64)
       .regex(/^[a-z0-9_-]+$/, 'Planta con formato inválido')
       .refine(isKnownPlant, 'Planta desconocida'),
-    password: z
-      .string()
-      .min(8, 'La contraseña debe tener al menos 8 caracteres')
-      .max(200)
-      .refine((v) => /[a-z]/.test(v), 'La contraseña debe incluir al menos una minúscula')
-      .refine((v) => /[A-Z]/.test(v), 'La contraseña debe incluir al menos una mayúscula')
-      .refine((v) => /\d/.test(v), 'La contraseña debe incluir al menos un dígito')
-      .refine((v) => /[^A-Za-z0-9]/.test(v), 'La contraseña debe incluir al menos un símbolo'),
+    password: passwordSchema,
     // Honeypot anti-bot: campo que un humano nunca ve ni llena. Si llega con contenido, es un bot.
     // Declarado (para que `.strict()` no lo rechace) pero DEBE ir vacío/ausente.
     website: z.string().max(0, 'Solicitud rechazada').optional(),

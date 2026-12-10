@@ -15,6 +15,7 @@ import { fetchUsers, setUserActive, updateUserRole } from '../../services/users'
 import { useAuth } from '../../context/AuthContext';
 import { toast } from '../../services/toast-store';
 import { UserCard } from '../../components/UserCard';
+import { RestablecerPasswordDialog } from '../../components/RestablecerPasswordDialog';
 import { estilosConTema, useTheme } from '../../context/ThemeContext';
 
 /** Filtro por estado. `pendientes` (is_active=0) es la bandeja de entrada del admin. */
@@ -112,6 +113,10 @@ export default function UsuariosScreen() {
     filtersRef.current = { search, status, roleFilter };
   }, [search, status, roleFilter]);
 
+  // Ficha a la que se le está restableciendo la contraseña (el diálogo se monta solo mientras exista).
+  const [resetTarget, setResetTarget] = useState<UserSummary | null>(null);
+  const onResetPassword = useCallback((target: UserSummary) => setResetTarget(target), []);
+
   const onToggleExpand = useCallback(
     (id: string) => setExpandedId((current) => (current === id ? null : id)),
     [],
@@ -170,9 +175,10 @@ export default function UsuariosScreen() {
         onToggleExpand={onToggleExpand}
         onToggleActive={onToggleActive}
         onChangeRole={onChangeRole}
+        onResetPassword={onResetPassword}
       />
     ),
-    [current?.id, busyId, expandedId, onToggleExpand, onToggleActive, onChangeRole],
+    [current?.id, busyId, expandedId, onToggleExpand, onToggleActive, onChangeRole, onResetPassword],
   );
 
   // TODOS los hooks quedan por encima de este early-return: si a un admin lo degradan mientras
@@ -293,6 +299,17 @@ export default function UsuariosScreen() {
         }
         renderItem={renderItem}
       />
+
+      {resetTarget && (
+        <RestablecerPasswordDialog
+          user={resetTarget}
+          onCancel={() => setResetTarget(null)}
+          onDone={(u) => {
+            setResetTarget(null);
+            toast.success('Contraseña restablecida', `Entrégale la nueva contraseña a ${u.name} por un canal seguro.`);
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }

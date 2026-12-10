@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ROLES } from '@ptap/shared';
-import { nameSchema, phoneSchema } from '../../infrastructure/validation/user-fields.schema';
+import { nameSchema, passwordSchema, phoneSchema } from '../../infrastructure/validation/user-fields.schema';
 
 /** Cambio de rol (solo Admin, permiso `assign_roles`). */
 export const updateRoleSchema = z
@@ -33,6 +33,10 @@ export const updateMeSchema = z
   .strict();
 
 export type UpdateMeDto = z.infer<typeof updateMeSchema>;
+
+/** `PATCH /api/users/:id/password` (admin). Mismas reglas de contraseña que el registro. */
+export const resetPasswordSchema = z.object({ password: passwordSchema }).strict();
+export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
 
 /**
  * Filtros del listado de administración (query string). Todo opcional: sin parámetros, el

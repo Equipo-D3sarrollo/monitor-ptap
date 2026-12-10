@@ -235,6 +235,11 @@ export class UsersRepository {
     await this.pool.query('UPDATE users SET name = ?, phone = ? WHERE id = ?', [profile.name, profile.phone, id]);
   }
 
+  /** Contraseña nueva ya hasheada (Argon2id + pepper). Nunca recibe ni guarda el texto plano. */
+  async updatePassword(id: string, passwordHash: string, pepperVersion: number): Promise<void> {
+    await this.pool.query('UPDATE users SET password_hash = ?, pepper_version = ? WHERE id = ?', [passwordHash, pepperVersion, id]);
+  }
+
   async setActive(id: string, isActive: boolean): Promise<void> {
     await this.pool.query('UPDATE users SET is_active = ? WHERE id = ?', [isActive ? 1 : 0, id]);
   }

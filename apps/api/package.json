@@ -25,7 +25,7 @@
     "test:security": "node scripts/run-tests.cjs test/opcua-security-switch.test.ts",
     "test:commands": "node scripts/run-tests.cjs test/command-mapping.test.ts test/write-service.test.ts test/commands-e2e.test.ts test/consigna-valvula.test.ts",
     "test:sim": "node scripts/run-tests.cjs test/sim-plc.test.ts test/sim-escenarios.test.ts test/sim-controller.test.ts test/sim-valvulas-e2e.test.ts",
-    "test:users": "node scripts/run-tests.cjs test/register.test.ts test/users-admin.test.ts test/users-me.test.ts test/email-verification.test.ts",
+    "test:users": "node scripts/run-tests.cjs test/register.test.ts test/users-admin.test.ts test/users-me.test.ts test/users-password.test.ts test/email-verification.test.ts",
     "test:reports": "node scripts/run-tests.cjs test/reports.test.ts",
     "test:operational": "node scripts/run-tests.cjs test/operational-resilience.test.ts",
     "validate:operational": "tsx scripts/operational-validation.ts",

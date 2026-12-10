@@ -23,6 +23,7 @@ interface Props {
   onToggleExpand: (id: string) => void;
   onToggleActive: (user: UserSummary) => void | Promise<void>;
   onChangeRole: (user: UserSummary, role: Role) => void | Promise<void>;
+  onResetPassword: (user: UserSummary) => void;
 }
 
 function UserCardBase({
@@ -33,6 +34,7 @@ function UserCardBase({
   onToggleExpand,
   onToggleActive,
   onChangeRole,
+  onResetPassword,
 }: Props) {
   const { t } = useTheme();
   const styles = useStyles();
@@ -46,6 +48,8 @@ function UserCardBase({
   // alguna vez, un admin la desactivó: son dos situaciones distintas y el botón que corresponde
   // ("Aprobar" vs "Reactivar") también.
   const isPending = !user.isActive && user.lastLoginAt === null;
+  // Restablecer contraseña: solo civil u operador (el backend da 403 para jefe y admin).
+  const canResetPassword = !isSelf && (user.role === 'civil' || user.role === 'operador');
 
   return (
     <View style={[styles.card, !user.isActive && styles.cardInactive, isPending && styles.cardPending]}>
@@ -130,6 +134,21 @@ function UserCardBase({
           </Text>
         </TouchableOpacity>
 
+        {canResetPassword && (
+          <TouchableOpacity
+            style={[styles.action, busy && styles.actionDisabled]}
+            disabled={busy}
+            onPress={() => onResetPassword(user)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy }}
+            accessibilityLabel={`Restablecer la contraseña de ${user.name}`}
+          >
+            <Ionicons name="key-outline" size={16} color={t.antPrimario} />
+            <Text style={styles.actionText}>Restablecer contraseña</Text>
+          </TouchableOpacity>
+        )}
+
         {busy && <ActivityIndicator size="small" color={t.antPrimario} />}
       </View>
 
@@ -209,13 +228,15 @@ const useStyles = estilosConTema((t) => ({
   verifyTag: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
   verifyTagText: { fontSize: 11, fontWeight: '600' },
   inactiveTag: { fontSize: 11.5, color: t.antTextoSec, marginTop: 8, fontStyle: 'italic' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  // flexWrap: con tres botones, a 390 px el tercero baja de línea en vez de salirse de la ficha.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 12 },
   action: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 7,
+    minHeight: 44,
     borderRadius: 9,
     backgroundColor: t.antSuperficiePagina,
     borderWidth: 1,

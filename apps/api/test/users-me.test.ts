@@ -14,6 +14,7 @@ import { AuditLogService, type AuditEntry } from '../src/infrastructure/audit/au
 import { JwtAuthGuard } from '../src/modules/auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../src/modules/auth/guards/permission.guard';
 import { JwtService } from '../src/modules/auth/jwt.service';
+import { PasswordHashingService } from '../src/modules/auth/password-hashing.service';
 import { UsersController } from '../src/modules/users/users.controller';
 import { UsersRepository } from '../src/modules/users/users.repository';
 import { UsersService } from '../src/modules/users/users.service';
@@ -57,7 +58,7 @@ async function buildApp() {
   @Module({
     controllers: [UsersController],
     providers: [
-      UsersService, JwtAuthGuard, PermissionGuard, JwtService,
+      UsersService, JwtAuthGuard, PermissionGuard, JwtService, PasswordHashingService,
       { provide: UsersRepository, useValue: repo },
       { provide: AuditLogService, useValue: audit },
     ],
