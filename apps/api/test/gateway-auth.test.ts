@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Subject } from 'rxjs';
 import type { LivenessChange, Role } from '@ptap/shared';
-import { ConnectivityGateway } from '../src/infrastructure/connectivity/connectivity.gateway';
+import { ConnectivityGateway, type SocketIdentity } from '../src/infrastructure/connectivity/connectivity.gateway';
 import { JwtService } from '../src/modules/auth/jwt.service';
 import type { PlantPipelineService } from '../src/infrastructure/connectivity/pipeline/plant-pipeline.service';
 import type { PlantCache } from '../src/infrastructure/connectivity/pipeline/plant-cache';
@@ -24,7 +24,7 @@ import type { Socket } from 'socket.io';
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'test-secret-gateway-auth';
 
 const SNAPSHOT = { plantId: 'stub' };
-const accounts = new Map<string, { id: string; role: Role; plant: string }>();
+const accounts = new Map<string, SocketIdentity>();
 
 function gateway(): ConnectivityGateway {
   return new ConnectivityGateway({} as unknown as PlantPipelineService, {
@@ -207,4 +207,37 @@ test('opc:liveness: se emite a la room de ámbito de la planta y a la global, no
     gw.onModuleDestroy();
     delete process.env.SOCKET_AUTH_REQUIRED;
   }
+});
+
+// ── Cambio de contraseña: ningún socket sobrevive con el token anterior ──
+
+test('contraseña cambiada: handshake con token emitido ANTES del cambio → se desconecta', async () => {
+  delete process.env.SOCKET_AUTH_REQUIRED;
+  const now = Math.floor(Date.now() / 1000);
+  accounts.set('u1', { id: 'u1', role: 'operador', plant: 'montebello', passwordChangedAt: new Date(now * 1000) });
+  const old = new JwtService().sign({ sub: 'u1', email: 'a@b.com', name: 'A', role: 'operador', plant: 'montebello', iat: now - 60 });
+  const { socket, disconnected } = fakeSocket(old);
+  await gateway().handleConnection(socket);
+  assert.equal(disconnected(), true);
+});
+
+test('contraseña cambiada: socket YA conectado con el token anterior → se cierra al revalidar', async () => {
+  delete process.env.SOCKET_AUTH_REQUIRED;
+  const { gw, disconnected } = await conectado('operador', 'montebello');
+  assert.equal(disconnected(), false);
+  await gw.revalidateConnections();
+  assert.equal(disconnected(), false, 'sin cambio de contraseña el socket sigue vivo');
+  accounts.set('u1', { ...accounts.get('u1')!, passwordChangedAt: new Date(Date.now() + 1_000) });
+  await gw.revalidateConnections();
+  assert.equal(disconnected(), true);
+});
+
+test('contraseña cambiada: token emitido DESPUÉS del cambio → conecta', async () => {
+  delete process.env.SOCKET_AUTH_REQUIRED;
+  const now = Math.floor(Date.now() / 1000);
+  accounts.set('u1', { id: 'u1', role: 'operador', plant: 'montebello', passwordChangedAt: new Date((now - 60) * 1000) });
+  const fresh = new JwtService().sign({ sub: 'u1', email: 'a@b.com', name: 'A', role: 'operador', plant: 'montebello' });
+  const { socket, disconnected } = fakeSocket(fresh);
+  await gateway().handleConnection(socket);
+  assert.equal(disconnected(), false);
 });

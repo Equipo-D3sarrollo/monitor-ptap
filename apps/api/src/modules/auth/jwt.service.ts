@@ -9,6 +9,8 @@ export interface JwtPayload {
   name: string;
   role: Role;
   plant: string;
+  /** Segundos epoch de emisión; jsonwebtoken lo añade al firmar. */
+  iat?: number;
 }
 
 /** Firma/verifica JWT a mano (jsonwebtoken directo) — sin @nestjs/passport, ver plan Fase 4. */

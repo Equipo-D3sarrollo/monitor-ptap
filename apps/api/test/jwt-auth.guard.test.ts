@@ -130,3 +130,42 @@ test('PermissionGuard: sin request.user (JwtAuthGuard no corrió antes) → Unau
   const ctx = fakeContext({} as AuthenticatedRequest, { requiredPermission: 'view_dashboard' });
   assert.throws(() => guard.canActivate(ctx), UnauthorizedException);
 });
+
+// ── Cambio de contraseña: los tokens anteriores dejan de valer ──
+
+// Relativo a ahora (no una fecha fija): los tokens vencen a las 8 h. El .500 prueba el redondeo.
+const CHANGED_S = Math.floor(Date.now() / 1000) - 600;
+const CHANGED_AT = new Date(CHANGED_S * 1000 + 500);
+const tokenAt = (jwt: JwtService, iat: number) =>
+  jwt.sign({ sub: 'u1', email: 'a@b.com', name: 'A', role: 'admin', plant: 'montebello', iat });
+const requestWith = (token: string) => ({ headers: { authorization: `Bearer ${token}` } } as AuthenticatedRequest);
+
+test('JwtAuthGuard: token emitido ANTES del cambio de contraseña → 401 con code password_changed', async () => {
+  const jwt = new JwtService();
+  const guard = new JwtAuthGuard(new Reflector(), jwt, fakeUsers({ passwordChangedAt: CHANGED_AT }));
+  await assert.rejects(
+    () => guard.canActivate(fakeContext(requestWith(tokenAt(jwt, CHANGED_S - 1)))),
+    (error: unknown) => {
+      assert.ok(error instanceof UnauthorizedException);
+      assert.deepEqual(error.getResponse(), {
+        message: 'Tu contraseña cambió. Vuelve a iniciar sesión.',
+        code: 'password_changed',
+      });
+      return true;
+    },
+  );
+});
+
+test('JwtAuthGuard: token emitido en el MISMO segundo del cambio o después → pasa', async () => {
+  const jwt = new JwtService();
+  const guard = new JwtAuthGuard(new Reflector(), jwt, fakeUsers({ passwordChangedAt: CHANGED_AT }));
+  for (const iat of [CHANGED_S, CHANGED_S + 60]) {
+    assert.equal(await guard.canActivate(fakeContext(requestWith(tokenAt(jwt, iat)))), true, `iat ${iat}`);
+  }
+});
+
+test('JwtAuthGuard: usuario que nunca cambió la contraseña (NULL) → sin efecto', async () => {
+  const jwt = new JwtService();
+  const guard = new JwtAuthGuard(new Reflector(), jwt, fakeUsers({ passwordChangedAt: null }));
+  assert.equal(await guard.canActivate(fakeContext(requestWith(tokenAt(jwt, Math.floor(Date.now() / 1000) - 3600)))), true);
+});

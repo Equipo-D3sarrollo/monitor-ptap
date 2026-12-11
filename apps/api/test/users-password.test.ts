@@ -55,7 +55,8 @@ async function fakeRepo() {
     updatePassword: async (id: string, hash: string, version: number) => {
       writes.push(id);
       const r = records.get(id)!;
-      records.set(id, { ...r, passwordHash: hash, pepperVersion: version });
+      // Igual que el repositorio real: la hora del cambio sale de Node.
+      records.set(id, { ...r, passwordHash: hash, pepperVersion: version, passwordChangedAt: new Date() });
     },
     touchLastLogin: async () => undefined,
   } as unknown as UsersRepository & { records: Map<string, UserRecord>; writes: string[] };
@@ -89,7 +90,7 @@ async function buildApp() {
     request(app.getHttpServer()).patch(`/api/users/${target}/password`).set('Authorization', bearer(caller)).send(body);
   const login = (id: string, password: string) =>
     request(app.getHttpServer()).post('/api/auth/login').send({ email: `${id}@ptap.co`, password });
-  return { app, repo, calls, reset, login };
+  return { app, repo, calls, reset, login, jwt };
 }
 
 for (const target of ['civil-1', 'operador-1']) {
@@ -159,6 +160,28 @@ test('users-password: sin token → 401', async () => {
   const { app } = await buildApp();
   try {
     await request(app.getHttpServer()).patch('/api/users/civil-1/password').send({ password: NEW }).expect(401);
+  } finally {
+    await app.close();
+  }
+});
+
+test('users-password: el restablecimiento cierra las sesiones abiertas; el login nuevo sí entra', async () => {
+  const { app, reset, login, jwt } = await buildApp();
+  try {
+    // Sesión abierta un minuto antes del restablecimiento (iat explícito: sin dormir un segundo).
+    const antes = Math.floor(Date.now() / 1000) - 60;
+    const viejo = jwt.sign({ sub: 'civil-1', email: 'civil-1@ptap.co', name: 'CIVIL-1', role: 'civil', plant: 'montebello', iat: antes });
+    const me = (token: string) => request(app.getHttpServer()).get('/api/users/me').set('Authorization', `Bearer ${token}`);
+    await me(viejo).expect(200);
+
+    await reset('admin-1', 'civil-1').expect(200);
+
+    const rechazo = await me(viejo).expect(401);
+    assert.equal(rechazo.body.code, 'password_changed');
+    assert.equal(rechazo.body.message, 'Tu contraseña cambió. Vuelve a iniciar sesión.');
+
+    const nuevo = await login('civil-1', NEW).expect(201);
+    await me(nuevo.body.token).expect(200);
   } finally {
     await app.close();
   }

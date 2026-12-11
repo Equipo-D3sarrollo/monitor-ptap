@@ -571,11 +571,16 @@ npm run test:diagnostics -w @ptap/api # prueba de ruta al PLC (route-check/route
 npm run generate:mapping -w @ptap/api # regenera config/opc_mapping.json (idempotente)
 npm run validate:mapping -w @ptap/api # valida schema + reglas semánticas
 
-# Base de datos (Fase 4 — users + audit_log + command_log; el resto del dominio sigue pendiente)
+# Base de datos
 # Migraciones actuales (apps/api/src/infrastructure/database/migrations/), aplicadas en orden y
 # de forma idempotente por scripts/migrate.ts (tabla schema_migrations lleva el registro):
 #   0001_create_users · 0002_create_audit_log · 0003_create_command_log ·
-#   0004_add_users_phone · 0005_email_verification · 0006_add_users_indexes
+#   0004_add_users_phone · 0005_email_verification · 0006_add_users_indexes ·
+#   0007_add_users_created_at_index · 0008_add_audit_log_event_at_index ·
+#   0009_create_notifications · 0010_add_notification_action · 0011_create_flow_hourly ·
+#   0012_create_notification_prefs · 0013_command_signature · 0014_mapping_override ·
+#   0015_device_push_token · 0016_web_push_subscription ·
+#   0017_users_password_changed_at (restablecer una contraseña cierra las sesiones abiertas)
 npm run db:migrate     -w @ptap/api   # crea/actualiza las tablas si no existen (idempotente)
 npm run db:seed-users  -w @ptap/api   # siembra las 4 cuentas demo (civil/operador/jefe/admin@ptap.co)
                                        # con la contraseña de SEED_USERS_PASSWORD (.env) — OBLIGATORIA,

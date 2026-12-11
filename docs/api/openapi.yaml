@@ -358,7 +358,9 @@ paths:
         Mismas reglas de contraseña que el registro. Se guarda con Argon2id + pepper. Audita
         `user.password_reset` con el usuario afectado, sin la contraseña ni el hash. Tiene rate limit
         propio (misma configuración que el login: `LOGIN_RATE_LIMIT_WINDOW_MS` / `LOGIN_RATE_LIMIT_MAX`).
-        Las sesiones ya abiertas del usuario siguen válidas hasta que caduque su token (8 h).
+        Cierra las sesiones ya abiertas de ese usuario: fija `password_changed_at` y, desde ese momento,
+        sus tokens emitidos antes del cambio reciben 401 con `code: password_changed` en cualquier ruta
+        protegida, y sus sockets de Socket.IO se desconectan. El siguiente login funciona normal.
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       requestBody:
         required: true
@@ -833,6 +835,19 @@ components:
         Falta el JWT, no es válido, o la SESIÓN FUE REVOCADA: la firma puede seguir siendo buena y el
         token no haber caducado, pero la cuenta ya no está activa (o fue eliminada). El guard relee al
         usuario en la base en cada petición, así que desactivar una cuenta la corta aquí mismo.
+        También se revoca cuando la contraseña cambió después de emitirse el token (restablecimiento
+        por el admin): en ese caso el cuerpo es
+        `{ "message": "Tu contraseña cambió. Vuelve a iniciar sesión.", "code": "password_changed" }`.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message: { type: string }
+              code:
+                type: string
+                enum: [password_changed]
+                description: Solo presente cuando el token es anterior al último cambio de contraseña.
     Forbidden:
       description: >
         El rol no tiene el permiso requerido. El rol se toma de la BASE en cada petición, no del token:

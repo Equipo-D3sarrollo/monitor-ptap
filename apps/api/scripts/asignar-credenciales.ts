@@ -151,9 +151,11 @@ async function main(): Promise<void> {
 
       const { passwordHash, pepperVersion } = await hashing.hashPassword(password);
       if (actual) {
+        // password_changed_at con la hora de Node (igual que UsersRepository.updatePassword): cierra
+        // las sesiones abiertas con la contraseña anterior.
         await pool.query(
-          'UPDATE users SET name = ?, role = ?, plant = ?, password_hash = ?, pepper_version = ?, is_active = 1 WHERE id = ?',
-          [nombre, p.rol, p.planta, passwordHash, pepperVersion, actual.id],
+          'UPDATE users SET name = ?, role = ?, plant = ?, password_hash = ?, pepper_version = ?, password_changed_at = ?, is_active = 1 WHERE id = ?',
+          [nombre, p.rol, p.planta, passwordHash, pepperVersion, new Date(), actual.id],
         );
       } else {
         await pool.query(

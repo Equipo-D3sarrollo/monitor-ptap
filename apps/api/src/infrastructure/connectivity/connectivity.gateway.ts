@@ -4,16 +4,19 @@ import type { Server, Socket } from 'socket.io';
 import { Subscription } from 'rxjs';
 import { hasPermission, ROLES, type Role } from '@ptap/shared';
 import { JwtService } from '../../modules/auth/jwt.service';
+import { tokenAnteriorAlCambio } from '../../modules/auth/password-changed';
 import { readHttpHardeningConfig } from '../http-hardening.config';
 import { PlantCache } from './pipeline/plant-cache';
 import { PlantPipelineService } from './pipeline/plant-pipeline.service';
 
 export const SOCKET_IDENTITY = Symbol('SOCKET_IDENTITY');
-export interface SocketIdentity { id: string; role: Role; plant: string }
+export interface SocketIdentity { id: string; role: Role; plant: string; passwordChangedAt?: Date | null }
 export type SocketIdentityResolver = (id: string) => Promise<SocketIdentity | null>;
 interface Session {
   user: SocketIdentity;
   expiresAt: number;
+  /** `iat` del token del handshake: si la contraseña cambia después, el socket se cierra. */
+  issuedAt: number | undefined;
   timer: ReturnType<typeof setTimeout>;
 }
 interface SocketScope { plant: string | null }
@@ -55,10 +58,11 @@ export class ConnectivityGateway implements OnGatewayConnection, OnGatewayDiscon
       if (!Number.isFinite(exp) || !exp || exp * 1000 <= Date.now()) throw new Error('sin vigencia');
       const user = await this.resolveIdentity(payload.sub);
       if (!this.allowed(user) || exp * 1000 <= Date.now()) throw new Error('cuenta sin acceso');
+      if (tokenAnteriorAlCambio(payload.iat, user.passwordChangedAt)) throw new Error('contraseña cambiada');
       this.handleDisconnect(client);
       const timer = setTimeout(() => this.reject(client), Math.min(exp * 1000 - Date.now(), 2_147_483_647));
       timer.unref?.();
-      this.sessions.set(client, { user, expiresAt: exp * 1000, timer });
+      this.sessions.set(client, { user, expiresAt: exp * 1000, issuedAt: payload.iat, timer });
       await this.applyScope(client, { plant: hasPermission(user.role, 'view_all_plants') ? null : user.plant });
     } catch {
       this.logger.warn(`socket rechazado (${client.id})`);
@@ -100,7 +104,7 @@ export class ConnectivityGateway implements OnGatewayConnection, OnGatewayDiscon
       // A concurrent disconnect/reconnect must not revive an older in-flight authorization.
       if (this.sessions.get(client) !== session) return false;
       if (!this.allowed(user) || user.role !== session.user.role || user.plant !== session.user.plant ||
-        session.expiresAt <= Date.now()) {
+        tokenAnteriorAlCambio(session.issuedAt, user.passwordChangedAt) || session.expiresAt <= Date.now()) {
         this.reject(client);
         return false;
       }

@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { messageFromErrorBody } from './profile-validation';
+import { toast } from './toast-store';
 import type { AuthUser, PlantSnapshotDto, PlantBasicStatusDto, PlantListItem, ValveCommandResult, RouteHistorySummary } from '@ptap/shared';
 
 export type { AuthUser, ValveCommandResult, RouteHistorySummary };
@@ -50,6 +51,29 @@ export function getAuthGeneration(): number {
  */
 export function setOnUnauthorized(cb: (() => void) | null): void {
   onUnauthorized = cb;
+}
+
+const SESSION_EXPIRED = 'Tu sesión expiró. Vuelve a iniciar sesión.';
+/** Generación cuya sesión ya avisó "tu contraseña cambió": varias peticiones en paralelo dan un solo aviso. */
+let passwordChangedNotice = -1;
+
+/**
+ * 401 de una sesión: la cierra (si sigue siendo la actual) y devuelve el mensaje para el error.
+ * Si el backend dice que la contraseña cambió (`code: 'password_changed'`), lo avisa con un toast:
+ * el ToastHost vive en la raíz, así que se lee en la pantalla de login a la que se redirige.
+ */
+async function sessionRejected(res: Response, current: boolean, requestGeneration: number): Promise<string> {
+  // Sin cuerpo JSON: un 401 genérico.
+  const body = (await Promise.resolve().then(() => res.json()).catch(() => null)) as { code?: unknown; message?: unknown } | null;
+  const message = body?.code === 'password_changed' && typeof body.message === 'string' ? body.message : null;
+  // Re-check after the body read: a login completed meanwhile must not be closed by this old 401.
+  current = current && requestGeneration === authGeneration;
+  if (current && message && passwordChangedNotice !== requestGeneration) {
+    passwordChangedNotice = requestGeneration;
+    toast.info(message);
+  }
+  if (current) onUnauthorized?.();
+  return message ?? SESSION_EXPIRED;
 }
 
 // ── Contrato del DTO (DEF-08: fuente ÚNICA en @ptap/shared, ya sin espejo a mano) ──
@@ -103,8 +127,7 @@ async function request<T>(
 
   if (res.status === 401) {
     // A delayed response from an outgoing identity must not revoke the current session.
-    if (!deviceSession && requestGeneration === authGeneration) onUnauthorized?.();
-    throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+    throw new Error(await sessionRejected(res, !deviceSession && requestGeneration === authGeneration, requestGeneration));
   }
   if (!res.ok) throw new Error(await errorMessage(res, path));
   return (await res.json()) as T;
@@ -163,7 +186,7 @@ export async function sendValveCommand(
       body: JSON.stringify(value === undefined ? { command, target } : { command, target, value }),
     });
     if (res.status === 401) {
-      if (requestGeneration === authGeneration) onUnauthorized?.();
+      await sessionRejected(res, requestGeneration === authGeneration, requestGeneration);
       return {
         http: 401,
         status: 'error',

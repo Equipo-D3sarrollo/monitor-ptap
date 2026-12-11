@@ -13,6 +13,8 @@ export interface UserRecord {
   pepperVersion: number;
   isActive: boolean;
   emailVerified: boolean;
+  /** Último cambio de contraseña; null/ausente = nunca cambió. Los tokens anteriores dejan de valer. */
+  passwordChangedAt?: Date | null;
 }
 
 export interface NewUser {
@@ -53,6 +55,7 @@ interface UserRow extends RowDataPacket {
   pepper_version: number;
   is_active: number;
   email_verified: number;
+  password_changed_at: Date | null;
 }
 
 interface SummaryRow extends RowDataPacket {
@@ -79,6 +82,7 @@ function toRecord(row: UserRow): UserRecord {
     pepperVersion: row.pepper_version,
     isActive: row.is_active === 1,
     emailVerified: row.email_verified === 1,
+    passwordChangedAt: row.password_changed_at ?? null,
   };
 }
 
@@ -235,9 +239,16 @@ export class UsersRepository {
     await this.pool.query('UPDATE users SET name = ?, phone = ? WHERE id = ?', [profile.name, profile.phone, id]);
   }
 
-  /** Contraseña nueva ya hasheada (Argon2id + pepper). Nunca recibe ni guarda el texto plano. */
+  /**
+   * Contraseña nueva ya hasheada (Argon2id + pepper). Nunca recibe ni guarda el texto plano.
+   * Fija `password_changed_at` con la hora de Node (no CURRENT_TIMESTAMP): se compara contra el
+   * `iat` del JWT, que también sale del reloj de Node; así la zona horaria de MySQL no influye.
+   */
   async updatePassword(id: string, passwordHash: string, pepperVersion: number): Promise<void> {
-    await this.pool.query('UPDATE users SET password_hash = ?, pepper_version = ? WHERE id = ?', [passwordHash, pepperVersion, id]);
+    await this.pool.query(
+      'UPDATE users SET password_hash = ?, pepper_version = ?, password_changed_at = ? WHERE id = ?',
+      [passwordHash, pepperVersion, new Date(), id],
+    );
   }
 
   async setActive(id: string, isActive: boolean): Promise<void> {

@@ -5,6 +5,7 @@ import type { AuthenticatedRequest } from '../authenticated-request';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { JwtService } from '../jwt.service';
 import { UsersRepository } from '../../users/users.repository';
+import { PASSWORD_CHANGED_CODE, PASSWORD_CHANGED_MESSAGE, tokenAnteriorAlCambio } from '../password-changed';
 
 /**
  * Autenticación de cada petición. El JWT es una **credencial, no una autorización**: prueba
@@ -15,6 +16,7 @@ import { UsersRepository } from '../../users/users.repository';
  * cambiar de inmediato:
  *  - `is_active`: desactivar a alguien no lo expulsaría — seguiría entrando hasta que caducara.
  *  - `role`: un admin degradado conservaría permisos de admin durante horas.
+ *  - la contraseña: tras un restablecimiento, los tokens emitidos antes del cambio dejan de valer.
  *
  * `findById` ya filtra `is_active = 1`, así que una cuenta desactivada (o borrada) devuelve
  * null → 401. Cuesta una consulta por clave primaria por petición: barato frente a que
@@ -49,6 +51,9 @@ export class JwtAuthGuard implements CanActivate {
     if (!user) {
       // Firma válida, cuenta no. El token puede seguir vivo horas: la última palabra es la base.
       throw new UnauthorizedException('Tu sesión ya no es válida: la cuenta fue desactivada o eliminada');
+    }
+    if (tokenAnteriorAlCambio(payload.iat, user.passwordChangedAt)) {
+      throw new UnauthorizedException({ message: PASSWORD_CHANGED_MESSAGE, code: PASSWORD_CHANGED_CODE });
     }
 
     request.user = {

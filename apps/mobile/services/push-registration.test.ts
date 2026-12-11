@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import ts from 'typescript';
 import * as profileValidation from './profile-validation';
+import * as toastStore from './toast-store';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -143,11 +144,37 @@ test('permission request awaits Android channel creation', async () => {
 test('captured device-session 401 does not revoke the currently logged-in account', async () => {
   let unauthorized = 0;
   let authorization = '';
-  const api = load('./api.ts', { 'expo-constants': { expoConfig: { extra: { apiBaseUrl: 'https://synthetic.invalid' } } }, './profile-validation': profileValidation }, {
+  const api = load('./api.ts', { 'expo-constants': { expoConfig: { extra: { apiBaseUrl: 'https://synthetic.invalid' } } }, './profile-validation': profileValidation, './toast-store': toastStore }, {
     fetch: async (_url: string, options: any) => { authorization = options.headers.Authorization; return { status: 401, ok: false }; },
   });
   api.setAuthToken('new-session'); api.setOnUnauthorized(() => unauthorized++);
   await assert.rejects(api.postJsonWithToken('/api/notifications/devices/unregister', {}, 'old-session'));
   assert.equal(authorization, 'Bearer old-session');
   assert.equal(unauthorized, 0);
+});
+
+test('password-changed 401 closes the session with one notice; a generic 401 shows none', async () => {
+  const message = 'Tu contraseña cambió. Vuelve a iniciar sesión.';
+  let body: unknown = { message, code: 'password_changed' };
+  let unauthorized = 0;
+  const api = load('./api.ts', { 'expo-constants': { expoConfig: { extra: { apiBaseUrl: 'https://synthetic.invalid' } } }, './profile-validation': profileValidation, './toast-store': toastStore }, {
+    fetch: async () => ({ status: 401, ok: false, json: async () => body }),
+  });
+  toastStore.resetToasts();
+  try {
+    api.setAuthToken('session-A'); api.setOnUnauthorized(() => unauthorized++);
+    // Parallel requests of the same session: both fail with the server message, one notice only.
+    const results = await Promise.allSettled([api.getJson('/api/users/me'), api.getJson('/api/plants')]);
+    for (const r of results) assert.equal(r.status === 'rejected' && (r.reason as Error).message, message);
+    assert.deepEqual(toastStore.getToasts().map((t) => [t.kind, t.title]), [['info', message]]);
+    assert.ok(unauthorized >= 1);
+
+    toastStore.resetToasts();
+    body = { message: 'Token JWT inválido o expirado', statusCode: 401 };
+    api.setAuthToken('session-B');
+    await assert.rejects(api.getJson('/api/users/me'), /Tu sesión expiró/);
+    assert.equal(toastStore.getToasts().length, 0);
+  } finally {
+    toastStore.resetToasts();
+  }
 });
