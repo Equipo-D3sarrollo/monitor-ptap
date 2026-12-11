@@ -115,6 +115,9 @@ function AlertBell() {
   const { t } = useTheme();
   const styles = useStyles();
   const unseen = useUnseenNotifications();
+  const { hasPermission } = useAuth();
+  // El Civil no recibe avisos de proceso ni puede abrir Alertas: la campana no le sirve.
+  if (!hasPermission('view_dashboard')) return null;
   return (
     <TouchableOpacity
       style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}

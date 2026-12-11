@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { cuerpoDeAviso, debeSonar, ETIQUETA_RESUMEN, etiquetaDeAviso, resumenDeAvisos } from '@ptap/shared';
+import { cuerpoDeAviso, debeSonar, ETIQUETA_RESUMEN, etiquetaDeAviso, hasPermission, resumenDeAvisos, type Role } from '@ptap/shared';
 import { fetchNotifications, type AppNotification } from './notifications';
 import { ensureAndroidChannel, getPermission, presentNotification } from './device-notifications';
 import { loadNotificationPrefs } from './notification-prefs';
@@ -169,13 +169,20 @@ const enCurso = new Map<number, Promise<number>>();
  * plano): así el aviso aparece aunque Android nunca llegue a ejecutar la tarea en segundo plano.
  *
  * Una sola a la vez: si ya hay una en marcha, se devuelve esa misma promesa en vez de empezar otra.
+ *
+ * Sin `view_dashboard` (el Civil) no se consulta nada: la bandeja le responde 403. Va aquí y no solo
+ * en el hook porque la tarea de fondo llama directo, sin React. Y si la consulta falla igual (un rol
+ * recién degradado, la red), devuelve 0 en vez de rechazar: quienes llaman lo hacen con `void` y el
+ * fallo acababa como error sin atrapar. El puntero no avanzó, así que el ciclo siguiente reintenta.
  */
 export function syncNotificationsToDevice(): Promise<number> {
   const session = notificationSession();
-  if (!session) return Promise.resolve(0);
+  if (!session || !hasPermission(session.role as Role, 'view_dashboard')) return Promise.resolve(0);
   const existing = enCurso.get(session.generation);
   if (existing) return existing;
-  const result = sincronizar(session).finally(() => enCurso.delete(session.generation));
+  const result = sincronizar(session)
+    .catch(() => 0)
+    .finally(() => enCurso.delete(session.generation));
   enCurso.set(session.generation, result);
   return result;
 }

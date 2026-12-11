@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import ts from 'typescript';
+import { hasPermission } from '@ptap/shared';
 
 const defaults = { mutedKinds: [], mutedItems: [], minSeverity: 'info', quietFrom: null, quietTo: null };
 function deferred<T>() {
@@ -39,13 +40,14 @@ function fixture() {
     setItem: async (key: string, value: string) => { storage.set(key, value); } };
   const shared = { NOTIFICATION_PREFS_DEFAULT: defaults, claveDeItem: () => '',
     cuerpoDeAviso: (n: any) => n.message, debeSonar: (n: any, p: any) => !p.mutedKinds.includes(n.kind),
-    etiquetaDeAviso: (id: number) => `n-${id}`, ETIQUETA_RESUMEN: 'resumen',
+    etiquetaDeAviso: (id: number) => `n-${id}`, ETIQUETA_RESUMEN: 'resumen', hasPermission,
     resumenDeAvisos: () => ({ titulo: 'Resumen', cuerpo: 'Detalle' }) };
   const prefs = load('./notification-prefs.ts', { './api': api, './notification-session': session,
     '@react-native-async-storage/async-storage': asyncStorage, '@ptap/shared': shared,
     react: { useCallback: () => {}, useEffect: () => {}, useState: () => {}, useSyncExternalStore: () => {} } });
   let notifications: any[] = [];
   let fetchGate: Promise<any> | null = null;
+  let fetchCalls = 0;
   let publicationGate: Promise<void> | null = null;
   const published: string[] = [];
   const pointer = load('./notification-pointer.ts', {});
@@ -53,7 +55,7 @@ function fixture() {
     './notification-session': session, './notification-prefs': prefs,
     '@react-native-async-storage/async-storage': asyncStorage, '@ptap/shared': shared,
     'react-native': { Platform: { OS: 'web' } },
-    './notifications': { fetchNotifications: () => fetchGate ?? Promise.resolve({ notifications }) },
+    './notifications': { fetchNotifications: () => { fetchCalls++; return fetchGate ?? Promise.resolve({ notifications }); } },
     './device-notifications': { getPermission: async () => 'granted', ensureAndroidChannel: async () => {},
       presentNotification: async (title: string, _body: string, _data: any, _critical: boolean, current: () => boolean) => {
         if (publicationGate) await publicationGate;
@@ -64,11 +66,11 @@ function fixture() {
     './app-release-compare': { decidirAvisoActualizacion: () => null },
     './notification-pointer': pointer, './push-registration': { pushActivo: async () => false },
   });
-  function login(sub: string | null, plant = 'km18') {
+  function login(sub: string | null, plant = 'km18', role = 'operador') {
     generation++;
-    token = sub ? `header.${Buffer.from(JSON.stringify({ sub, plant, role: 'operador', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.signature` : null;
+    token = sub ? `header.${Buffer.from(JSON.stringify({ sub, plant, role, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.signature` : null;
   }
-  return { prefs, sync, storage, requests, published, login,
+  return { prefs, sync, storage, requests, published, login, fetchCalls: () => fetchCalls,
     setNotifications: (value: any[]) => { notifications = value; },
     setFetchGate: (value: Promise<any> | null) => { fetchGate = value; },
     setPublicationGate: (value: Promise<void>) => { publicationGate = value; } };
@@ -160,4 +162,30 @@ test('native presenter rechecks session after waiting for Android channels', asy
   await tick(); current = false; channel.resolve();
   assert.equal(await publication, false);
   assert.equal(scheduled, 0);
+});
+
+test('civil (sin view_dashboard): la sincronización no consulta la bandeja ni publica', async () => {
+  const f = fixture();
+  f.login('civil-1', 'montebello', 'civil');
+  f.setNotifications([notice(1, 'No debe salir')]);
+  assert.equal(await f.sync.syncNotificationsToDevice(), 0);
+  assert.equal(f.fetchCalls(), 0, 'el civil recibiría 403: ni se pregunta');
+  assert.deepEqual(f.published, []);
+});
+
+test('un 403 de la bandeja (rol degradado con token viejo) no rechaza ni avanza el puntero', async () => {
+  const f = fixture();
+  f.login('u-1');
+  const denied = deferred<any>(); f.setFetchGate(denied.promise);
+  const first = f.sync.syncNotificationsToDevice(); await tick();
+  denied.reject(new Error('Permiso insuficiente'));
+  assert.equal(await first, 0, 'resuelve en 0: nada queda como error sin atrapar');
+  assert.equal([...f.storage.keys()].some((k) => k.startsWith('ptap_last_notified_id')), false);
+  // La siguiente vuelta no queda bloqueada por la anterior y sí publica.
+  f.setFetchGate(null); f.setNotifications([notice(2, 'Nivel bajo')]);
+  const second = f.sync.syncNotificationsToDevice(); await tick();
+  for (const r of f.requests) r.response.resolve(defaults);
+  assert.equal(await second, 1);
+  assert.equal(f.fetchCalls(), 2);
+  assert.deepEqual(f.published, ['Nivel bajo']);
 });

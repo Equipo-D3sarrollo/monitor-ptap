@@ -103,11 +103,12 @@ export function useDeviceNotifications(): {
 
   // Con permiso concedido: registrar la tarea periódica y sincronizar ya, para no esperar a que
   // Android decida ejecutarla por primera vez.
+  // Sin `view_dashboard` (el Civil) ni se registra ni se sincroniza: la bandeja le responde 403.
   useEffect(() => {
-    if (permission !== 'granted') return;
+    if (permission !== 'granted' || !recibeAvisos) return;
     void registerBackgroundSync();
     void syncNotificationsToDevice();
-  }, [permission]);
+  }, [permission, recibeAvisos]);
 
   // PUSH: con permiso y sesión, registrar este teléfono para que el servidor le empuje los avisos al
   // instante. Se vuelve a registrar cada vez que la app pasa a primer plano —es barato y mantiene al
@@ -166,20 +167,20 @@ export function useDeviceNotifications(): {
   // es "lo mejor posible" y algunos fabricantes no la ejecutan nunca; esto garantiza que, al menos
   // cuando la persona abre la app, el panel refleje lo que hay.
   useEffect(() => {
-    if (permission !== 'granted') return;
+    if (permission !== 'granted' || !recibeAvisos) return;
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void syncNotificationsToDevice();
     });
     return () => sub.remove();
-  }, [permission]);
+  }, [permission, recibeAvisos]);
 
   // En web, la consulta con pestaña abierta respalda Web Push cuando el navegador o el servidor
   // todavía no pueden enviarlo. Con push activo sólo actualiza el puntero, sin repetir el aviso.
   useEffect(() => {
-    if (permission !== 'granted' || Platform.OS !== 'web') return;
+    if (permission !== 'granted' || !recibeAvisos || Platform.OS !== 'web') return;
     const id = setInterval(() => void syncNotificationsToDevice(), WEB_POLL_MS);
     return () => clearInterval(id);
-  }, [permission]);
+  }, [permission, recibeAvisos]);
 
   /**
    * Que tocar el aviso de actualización lleve DIRECTO a la descarga.

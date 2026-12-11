@@ -6,6 +6,8 @@ export interface NotificationSession {
   generation: number;
   scope: string;
   expiresAt: number;
+  /** Rol del token. Solo para no pedir lo que el rol no puede ver; quien autoriza es el backend. */
+  role: string;
 }
 
 /** Browser tabs share persisted login. A departed tab cannot keep using its old in-memory token. */
@@ -27,7 +29,7 @@ export function notificationSession(): NotificationSession | null {
         (payload.plant !== null && typeof payload.plant !== 'string') ||
         typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp * 1000 <= Date.now()) return null;
     return {
-      token, generation: getAuthGeneration(), expiresAt: payload.exp * 1000,
+      token, generation: getAuthGeneration(), expiresAt: payload.exp * 1000, role: payload.role,
       scope: encodeURIComponent(JSON.stringify([payload.sub, payload.role, payload.plant])),
     };
   } catch {
