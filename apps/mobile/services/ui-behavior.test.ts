@@ -5,7 +5,7 @@ import { createContext, runInContext } from 'node:vm';
 import ts from 'typescript';
 import { toast, getToasts, resetToasts, dismissToast } from './toast-store';
 import { navigationItems } from './navigation-menu';
-import { hasPermission, type Role } from '@ptap/shared';
+import { hasPermission, type Permission, type Role } from '@ptap/shared';
 
 test('navigation menu preserves role permissions and has no duplicate destinations', () => {
   for (const role of ['admin', 'jefe', 'operador', 'civil'] as const satisfies readonly Role[]) {
@@ -1070,5 +1070,29 @@ test('valve result is not published after unmount or an account transition', asy
     await tick();
     assert.equal(f.runtime.writes, before, leave);
     f.runtime.unmount();
+  }
+});
+
+test('notification opt-in strip is hidden without view_dashboard and unchanged for other roles', () => {
+  for (const role of ['admin', 'jefe', 'operador', 'civil'] as const satisfies readonly Role[]) {
+    const element = (type: unknown, props: unknown) => ({ type, props });
+    const module = load('../components/NotificationOptIn.tsx', {
+      react: { useState: (initial: unknown) => [initial, () => {}] },
+      'react/jsx-runtime': { jsx: element, jsxs: element },
+      'react-native': { View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity' },
+      './AppIcon': { default: 'Icon' },
+      '../hooks/useDeviceNotifications': {
+        useDeviceNotifications: () => ({ supported: true, permission: 'undetermined', ask: () => {} }),
+      },
+      '../context/AuthContext': {
+        useAuth: () => ({ hasPermission: (permission: Permission) => hasPermission(role, permission) }),
+      },
+      '../context/ThemeContext': {
+        useTheme: () => ({ t: {} }),
+        estilosConTema: () => () => ({}),
+      },
+    });
+    const rendered = module.NotificationOptIn();
+    assert.equal(rendered !== null, hasPermission(role, 'view_dashboard'), role);
   }
 });

@@ -157,9 +157,14 @@ export default function AjustesScreen() {
         </TouchableOpacity>
 
         {/* ── Avisos en el dispositivo ───────────────────────────── */}
-        <Text style={styles.sectionTitle}>Notificaciones</Text>
-        <NotificationPermissionCard />
-        <NotificationPrefsCard />
+        {/* Sin `view_dashboard` (civil) no hay avisos de planta, y /api/notifications/* responde 403. */}
+        {hasPermission('view_dashboard') && (
+          <>
+            <Text style={styles.sectionTitle}>Notificaciones</Text>
+            <NotificationPermissionCard />
+            <NotificationPrefsCard />
+          </>
+        )}
 
         {/* ── Permisos ───────────────────────────────────────────── */}
         <Text style={styles.sectionTitle}>Permisos de tu rol</Text>

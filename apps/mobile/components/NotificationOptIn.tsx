@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import Ionicons from './AppIcon';
 import { useDeviceNotifications } from '../hooks/useDeviceNotifications';
+import { useAuth } from '../context/AuthContext';
 import { estilosConTema, useTheme } from '../context/ThemeContext';
 
 /**
@@ -18,14 +19,17 @@ import { estilosConTema, useTheme } from '../context/ThemeContext';
  * Se muestra SOLO cuando el permiso está sin decidir. Concedido desaparece; denegado también —
  * insistir no lo reabre y solo estorbaría, así que en ese caso se explica en Ajustes cómo
  * reactivarlo desde el sistema operativo.
+ *
+ * Tampoco se muestra sin `view_dashboard` (rol civil): ese rol no recibe avisos de planta.
  */
 export function NotificationOptIn() {
   const { t } = useTheme();
   const styles = useStyles();
   const { supported, permission, ask } = useDeviceNotifications();
   const [oculto, setOculto] = useState(false);
+  const { hasPermission } = useAuth();
 
-  if (!supported || permission !== 'undetermined' || oculto) return null;
+  if (!hasPermission('view_dashboard') || !supported || permission !== 'undetermined' || oculto) return null;
 
   return (
     <View style={styles.barra} accessibilityRole="alert">
