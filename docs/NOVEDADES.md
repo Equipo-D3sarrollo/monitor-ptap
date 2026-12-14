@@ -20,6 +20,13 @@ Las secciones de prosa como esta se ignoran, así que se puede escribir con libe
 
 ---
 
+## 1.4.2 — 2026-12-14
+
+- Ahora puedes corregir tu nombre y tu número de celular desde Ajustes, en «Tu cuenta», con el botón «Editar mis datos». Tu correo, tu rol y tu planta los sigue gestionando un administrador.
+- Si olvidaste tu contraseña, el administrador ya puede asignarte una nueva desde la app. Pídesela en persona o por llamada; nunca te la enviará por un grupo de chat.
+- Cuando el administrador te asigna una contraseña nueva, la app cierra tu sesión en todos los teléfonos y navegadores donde estuviera abierta, y te pide entrar otra vez con la nueva.
+- Las cuentas de consulta ya no ven un mensaje de error al entrar, ni la campana ni los avisos para activar notificaciones, que no les correspondían.
+
 ## 1.4.1 — 2026-11-02
 
 - Los avisos importantes pueden llegar como notificaciones al teléfono incluso cuando Aquora no está abierta. En la web también se pueden recibir avisos si el navegador lo permite.
