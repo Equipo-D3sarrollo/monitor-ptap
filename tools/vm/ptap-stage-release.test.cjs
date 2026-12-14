@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { runInNewContext } = require('node:vm');
-const { sourcePath, boundedFile, validateArchiveListing, resumeAndroid, assembleAndroid } = require('./ptap-stage-release.cjs');
+const { sourcePath, boundedFile, validateArchiveListing, releaseCommit, resumeAndroid, assembleAndroid } = require('./ptap-stage-release.cjs');
 
 test('resume Android preserves native files and runs bounded Gradle between both preflights without skipping lint', () => {
   const context = { stage: '/synthetic/release', mobile: '/synthetic/release/apps/mobile', env: { API_BASE_URL: 'https://aquora.xpertic.co', PTAP_REQUIRE_FCM: '1' } };
@@ -86,5 +86,16 @@ test('copied artifacts require exact SHA256, regular files and bounded nonempty 
     assert.equal(path.dirname(resolved), fs.realpathSync(os.tmpdir()));
     assert.ok(path.basename(resolved).startsWith('ptap-stage-test-'));
     fs.rmSync(resolved, { recursive: true, force: true });
+  }
+});
+
+test('release commit requires the full hash and must match the id embedded by git archive', () => {
+  const commit = 'd2b4904' + 'a'.repeat(33);
+  assert.equal(releaseCommit(commit, `${commit}\n`), commit);
+  assert.equal(releaseCommit(commit, ''), commit, 'a tar without an embedded id keeps the declared commit');
+  assert.equal(releaseCommit(commit, undefined), commit);
+  assert.throws(() => releaseCommit(commit, 'b'.repeat(40)), /no coincide/);
+  for (const bad of [undefined, '', 'd2b4904', commit.toUpperCase(), `${commit}0`, 'g'.repeat(40)]) {
+    assert.throws(() => releaseCommit(bad, ''), /40 caracteres/, String(bad));
   }
 });

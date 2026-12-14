@@ -39,7 +39,24 @@ function validateArchiveListing(entries, details) {
   assert(entries.length > 0 && entries.every((entry, index) => entry === './' ? details[index].startsWith('d') : sourcePath(entry)), 'El archivo contiene rutas excluidas.');
 }
 
-function prepare(archive, archiveHash, googleFile, googleHash) {
+// The tar arrives without Git history; the declared commit is recorded and, when `git archive <commit>`
+// embedded its own id in the tar header, both must match.
+function releaseCommit(declared, embedded) {
+  assert(/^[0-9a-f]{40}$/.test(declared), 'El commit debe ser el hash completo de 40 caracteres hexadecimales.');
+  const fromTar = String(embedded ?? '').trim();
+  assert(!fromTar || fromTar === declared, 'El commit declarado no coincide con el que trae el archivo; operación detenida.');
+  return declared;
+}
+
+function tarCommitId(archive) {
+  // get-tar-commit-id only reads the first 1024-byte block; exit 1 + no output = no embedded id.
+  const head = Buffer.alloc(1024);
+  const fd = fs.openSync(archive, 'r');
+  try { fs.readSync(fd, head, 0, 1024, 0); } finally { fs.closeSync(fd); }
+  return spawnSync('/usr/bin/git', ['get-tar-commit-id'], { input: head, encoding: 'utf8' }).stdout ?? '';
+}
+
+function prepare(archive, archiveHash, googleFile, googleHash, declaredCommit) {
   assert(process.platform === 'linux', 'La preparación se ejecuta en la VM Linux.');
   assert(process.getuid() !== 0, 'Staging y compilación deben ejecutarse sin root.');
   boundedFile(archive, archiveHash, 256 * 1024 * 1024);
@@ -50,6 +67,7 @@ function prepare(archive, archiveHash, googleFile, googleHash) {
   const entries = capture('/usr/bin/tar', ['-tf', path.resolve(archive)]).split('\n').filter(Boolean);
   const details = capture('/usr/bin/tar', ['-tvf', path.resolve(archive)]).split('\n').filter(Boolean);
   validateArchiveListing(entries, details);
+  const commit = releaseCommit(declaredCommit, tarCommitId(archive));
   assert(fs.realpathSync(BUILD) === BUILD, 'El directorio de build no puede ser un enlace.');
   if (!fs.existsSync(RELEASES)) fs.mkdirSync(RELEASES, { mode: 0o700 });
   const base = fs.lstatSync(RELEASES);
@@ -63,7 +81,7 @@ function prepare(archive, archiveHash, googleFile, googleHash) {
   fs.copyFileSync(googleFile, destination, fs.constants.COPYFILE_EXCL);
   fs.chmodSync(destination, 0o600);
   assert(sha256(destination) === googleHash, 'La copia de Firebase no conserva su SHA256.');
-  const receipt = { archiveSha256: archiveHash, firebaseSha256: googleHash, lockSha256: sha256(path.join(stage, 'package-lock.json')), project: PROJECT, preparedAt: new Date().toISOString() };
+  const receipt = { archiveSha256: archiveHash, firebaseSha256: googleHash, lockSha256: sha256(path.join(stage, 'package-lock.json')), project: PROJECT, commit, preparedAt: new Date().toISOString() };
   fs.writeFileSync(path.join(stage, '.ptap-release.json'), JSON.stringify(receipt, null, 2), { mode: 0o600, flag: 'wx' });
   return { stage, ...receipt };
 }
@@ -147,16 +165,16 @@ function assembleAndroid(stage, mobile, env) {
   run(stage, process.execPath, [preflight, path.join(mobile, 'android/app/build/outputs/apk/release/app-release.apk')], env);
 }
 
-module.exports = { sourcePath, boundedFile, validateArchiveListing, resumeAndroid, assembleAndroid };
+module.exports = { sourcePath, boundedFile, validateArchiveListing, releaseCommit, resumeAndroid, assembleAndroid };
 if (require.main === module) {
   const [mode, ...args] = process.argv.slice(2);
   try {
     process.umask(0o077);
-    if (mode === 'prepare' && args.length === 4) console.log(JSON.stringify(prepare(...args)));
+    if (mode === 'prepare' && args.length === 5) console.log(JSON.stringify(prepare(...args)));
     else if (mode === 'install' && args.length === 1) install(args[0]);
     else if (mode === 'build-web-api' && args.length === 1) buildWebApi(args[0]);
     else if (mode === 'build-android' && args.length === 1) buildAndroid(args[0]);
     else if (mode === 'resume-android' && args.length === 1) resumeAndroid(args[0]);
-    else throw new Error('Uso: prepare <tar> <sha256> <google-services.json> <sha256> | install|build-web-api|build-android|resume-android <release>.');
+    else throw new Error('Uso: prepare <tar> <sha256> <google-services.json> <sha256> <commit> | install|build-web-api|build-android|resume-android <release>.');
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

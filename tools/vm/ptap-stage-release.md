@@ -40,6 +40,14 @@ robots/herramientas web y `cotizacion-aquora-local`. Conservar licencias y aviso
 del baseline. Incluir los nuevos helpers/preflight y fuentes push autorizadas.
 El helper no crea commits ni cambia el índice local.
 
+Para una release sin overlay (como la 1.4.2), el tar es un `git archive` puro del
+commit que se publica, que deja su hash dentro del archivo:
+
+```sh
+commit=$(git rev-parse yosh)
+git archive --format=tar -o source.tar "$commit"
+```
+
 Calcular SHA256 del tar y del `google-services.json` local autorizado. Transferir
 por ese SSH a un directorio privado nuevo creado con `umask077` y `mktemp -d`
 bajo `~/android-build`. Transferir también `ptap-stage-release.cjs` y
@@ -57,11 +65,16 @@ NODE=/home/xpertic_app/.local/node-v26.12.1/bin/node
 # incoming apunta al directorio privado recién creado, sin reutilizar producción.
 "$NODE" "$incoming/ptap-stage-release.cjs" prepare \
   "$incoming/source.tar" "$sourceSha256" \
-  "$incoming/google-services.json" "$googleSha256"
+  "$incoming/google-services.json" "$googleSha256" \
+  "$commit"
 ```
 
-Guardar `stage` de la salida JSON. Se comprueban hashes, tamaño, proyecto,
-paquete y listado del tar; se rechazan rutas privadas, traversal, enlaces y
+Guardar `stage` de la salida JSON. `<commit>` es obligatorio: el hash completo
+(40 caracteres) del commit con el que se armó el tar. Queda en el recibo como
+`commit`. Si el tar trae su propio commit (`git get-tar-commit-id`), debe
+coincidir o la operación se detiene; con overlay no lo trae, y entonces el campo
+dice de qué commit se partió, no que el contenido sea exactamente ese.
+Se comprueban hashes, tamaño, proyecto, paquete y listado del tar; se rechazan rutas privadas, traversal, enlaces y
 objetos especiales. Se extrae en una release nueva0700, se conserva Firebase600
 y se escribe un recibo600. `git init` sólo crea metadatos locales de esa copia,
 necesarios para el `git check-ignore` de la preflight; no se agrega configuración
