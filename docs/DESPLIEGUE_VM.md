@@ -436,3 +436,168 @@ Abierta, para el día del despliegue:
 
 6. **Sudo:** Pedro pone su contraseña en el paso 6 (y en la vuelta atrás de la web). Confirmar que estará
    disponible durante la ventana.
+
+---
+
+## Despliegue 1.4.2 — 2026-12-14
+
+> **Ejecutado el 2026-12-14 desde la sesión `xpertic_app`.** Registro de lo que se hizo, con los comandos usados.
+> Despliega `yosh` en `a394323`: editar mis datos, restablecer contraseña por el admin, cierre de sesiones al
+> cambiar la contraseña y el arreglo del rol civil. Solo API y web, sin APK.
+
+| Qué | Valor |
+|---|---|
+| Commit | `a3943239ce122f9d257571d37ae49d589915490f` (`yosh`) |
+| Tar | `~/yosh-1.4.2.tar`, `git archive` puro del commit. SHA-256 `a2e6b014cfb780329b87d3d9de9aefc4483a1495da54c1560039089e0ca0a3fe` |
+| Release | `~/android-build/releases/release-a2e6b014cfb7-h1Isdm` |
+| Activación | `~/.config/aquora-push/v142-20261214`, hecha a partir de `notif-cabuyo-20261204` |
+| Helper | sin cambios: `~/.config/aquora-push/activation-release-e2cf4d4ee164-CFMDWd/runtime-helper.cjs` |
+| Migración | `0017_users_password_changed_at.sql`, aplicada a mano con `mysql` y registrada en `schema_migrations` |
+| Web | publicada a las 14:38 (19:38 UTC); la anterior quedó en `/var/www/ptap-web.bak-20261214-143856` |
+| Respaldos | `~/backups/20261214` (700) |
+| Firebase | `~/.config/aquora-push/google-services.json`, SHA-256 `b4dcaa6f96b4fafaaf286c426bd64f9ba3d1d4c60e92282bc2bd7f027d20545c` |
+| Mapping | no se tocó |
+| Disco | de 3,7 GB a 9,8 GB libres tras borrar cuatro releases |
+
+### Variables
+
+```sh
+N=/home/xpertic_app/.local/node-v26.12.1/bin/node; C=a3943239ce122f9d257571d37ae49d589915490f
+TAR=~/yosh-1.4.2.tar; G=~/.config/aquora-push/google-services.json
+E=~/monitor-ptap/.env; v(){ grep -E "^$1=" $E | cut -d= -f2- | tr -d '"'; }; B=~/backups/20261214
+# TAR_SHA: el SHA-256 del tar, a2e6b014cfb780329b87d3d9de9aefc4483a1495da54c1560039089e0ca0a3fe
+```
+
+### 1. Espacio
+
+Se borraron **solo carpetas de release**, ninguna activación. Antes se comprobó qué release usa cada
+activación:
+
+```sh
+grep -H -o "releases/[^\"')]*" ~/.config/aquora-push/*/runtime.cjs
+rm -rf ~/android-build/releases/release-7b34f27fa38a-xEFRDq   # nunca activada
+rm -rf ~/android-build/releases/release-4adc325452b9-sl12BK   # sin activación
+rm -rf ~/android-build/releases/release-e2cf4d4ee164-CFMDWd
+rm -rf ~/android-build/releases/autonomy-EPGLRa
+```
+
+- **El helper no se borró.** Vive en la activación `activation-release-e2cf4d4ee164-CFMDWd/`, que **no se debe
+  borrar**. Lo que se borró es la carpeta de la release `release-e2cf4d4ee164-CFMDWd`. El API arrancó bien con
+  ese helper.
+- Se conservan para la vuelta atrás `release-2bfa8cbfa863-bzaV2o`, `release-50321de201fb-lWsbcw` y
+  `release-3bbc5d23138d-hQCH92`.
+- Las activaciones que apuntaban a `autonomy-EPGLRa` o a `release-e2cf4d4ee164-CFMDWd` ya no sirven para
+  volver atrás.
+
+### 2. Respaldo
+
+En `~/backups/20261214` (`chmod 700`):
+- `opc_mapping.json` (SHA-256 `2499374a…`) y `opc_mapping_cabuyo.json`;
+- `env.bak` (600), `pm2-describe.txt` y `dump.pm2`;
+- una copia de `notif-cabuyo-20261204/`;
+- la base de datos, en `db.sql.gz`:
+
+```sh
+MYSQL_PWD=<del .env> mysqldump --no-tablespaces -h <host> -P <puerto> -u <usuario> --single-transaction --routines <base> | gzip > $B/db.sql.gz
+```
+
+Sin `--no-tablespaces` falla, porque el usuario no tiene el privilegio `PROCESS`.
+
+### 3. Subida
+
+Desde el PC, en PowerShell:
+
+```powershell
+scp -O -P 7401 C:\temp\yosh-1.4.2.tar xpertic_app@181.204.165.66:~/
+```
+
+Sin `-O` falla, porque SFTP está deshabilitado en la VM. Comprobación, ya en la VM:
+
+```sh
+sha256sum $TAR
+git get-tar-commit-id < $TAR     # a3943239…
+```
+
+### 4. Release
+
+```sh
+rm -rf ~/deploy-tools && mkdir ~/deploy-tools && tar -xf $TAR -C ~/deploy-tools tools/vm/ptap-stage-release.cjs tools/vm/ptap-android-release-preflight.cjs
+$N ~/deploy-tools/tools/vm/ptap-stage-release.cjs prepare $TAR $TAR_SHA $G b4dcaa6f96b4fafaaf286c426bd64f9ba3d1d4c60e92282bc2bd7f027d20545c $C
+STAGE=/home/xpertic_app/android-build/releases/release-a2e6b014cfb7-h1Isdm
+$N ~/deploy-tools/tools/vm/ptap-stage-release.cjs install $STAGE        # 2 min
+$N ~/deploy-tools/tools/vm/ptap-stage-release.cjs build-web-api $STAGE  # ≈5 min
+```
+
+Desde `a394323`, `prepare` exige el commit como 5.º argumento y lo guarda en `.ptap-release.json`.
+
+### 5. Migración 0017
+
+Se aplicó a mano porque `ptap-activate-release.cjs` solo conoce la 0016. Antes se comprobó que la última
+registrada era la 0016 y que la columna no existía.
+
+```sh
+MYSQL_PWD=<del .env> mysql -h <host> -P <puerto> -u <usuario> <base> -e "ALTER TABLE users ADD COLUMN password_changed_at DATETIME(3) NULL AFTER pepper_version; INSERT INTO schema_migrations (filename) VALUES ('0017_users_password_changed_at.sql');"
+```
+
+### 6. API
+
+```sh
+CUR=~/.config/aquora-push/notif-cabuyo-20261204; NEW=~/.config/aquora-push/v142-20261214
+mkdir -p $NEW && chmod 700 $NEW && sed "s#release-2bfa8cbfa863-bzaV2o#$(basename $STAGE)#" $CUR/runtime.cjs > $NEW/runtime.cjs && sed "s#$CUR/runtime.cjs#$NEW/runtime.cjs#" $CUR/next.config.json > $NEW/next.config.json && chmod 600 $NEW/*
+pm2 delete ptap-api && pm2 start $NEW/next.config.json && sleep 30 && pm2 status ptap-api && pm2 logs ptap-api --lines 40 --nostream
+curl -s https://aquora.xpertic.co/api/health     # {"status":"ok",...}
+pm2 save
+```
+
+Va sin `--only` porque `next.config.json` solo contiene `ptap-api`.
+
+### 7. Web
+
+La publica `xpertic_app` con su propio `sudo`; ya no depende de Pedro.
+
+```sh
+mv ~/monitor-ptap/apps/mobile/dist $B/dist-anterior && cp -r $STAGE/apps/mobile/dist ~/monitor-ptap/apps/mobile/dist && sudo /usr/local/sbin/ptap-web-publish
+```
+
+Resultado: `respaldo: /var/www/ptap-web.bak-20261214-143856`, 69 archivos, y HTTP 200 en `127.0.0.1/` y
+`/api/health`.
+
+### 8. Verificación
+
+A mano en `https://aquora.xpertic.co`, **sin accionar válvulas**:
+- el tablero muestra datos;
+- el botón «Restablecer contraseña» aparece en las cuentas civil y operador;
+- «Editar mis datos» aparece en Ajustes.
+
+### Vuelta atrás de la 1.4.2
+
+**API:**
+
+```sh
+pm2 delete ptap-api && pm2 start ~/.config/aquora-push/notif-cabuyo-20261204/next.config.json && pm2 save
+```
+
+Esa activación usa `release-2bfa8cbfa863-bzaV2o`: **no borrarla** mientras sea la vuelta atrás.
+
+**Web.** Antes, comprobar que `dist-anterior` es la web que estaba publicada:
+
+```sh
+diff -rq ~/backups/20261214/dist-anterior /var/www/ptap-web.bak-20261214-143856
+```
+
+Si no hay diferencias:
+
+```sh
+rm -rf ~/monitor-ptap/apps/mobile/dist && mv ~/backups/20261214/dist-anterior ~/monitor-ptap/apps/mobile/dist && sudo /usr/local/sbin/ptap-web-publish
+```
+
+Si las hay, usar como origen una copia de `/var/www/ptap-web.bak-20261214-143856`, que es la web anterior exacta.
+
+**Base:** no hace falta revertirla. `password_changed_at` acepta `NULL` y la API anterior funciona con ella.
+
+### Pendiente
+
+- El mapping de producción sigue editado a mano en `~/monitor-ptap`, sin commit en la VM.
+- `~/deploy-scripts/notas-version.txt` no se actualizó; va con el próximo APK.
+- Comprobar si la pestaña «Novedades» muestra la 1.4.2. El API lee primero `~/monitor-ptap/docs/NOVEDADES.md`
+  (por su `cwd`), y este despliegue no actualizó ese archivo.
