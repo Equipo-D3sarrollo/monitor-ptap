@@ -1,5 +1,6 @@
 import { Slot, Stack } from 'expo-router';
 import { Platform } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../context/AuthContext';
 import { PlantProvider } from '../context/PlantContext';
@@ -8,6 +9,11 @@ import { ToastHost } from '../components/ToastHost';
 import { initErrorReporter } from '../services/error-reporter';
 
 initErrorReporter();
+
+// El splash espera a que ThemeProvider lea la preferencia de tema. El tope evita que la app quede
+// tapada para siempre si esa lectura no responde.
+void SplashScreen.preventAutoHideAsync().catch(() => {});
+setTimeout(() => SplashScreen.hide(), 3000);
 
 const queryClient = new QueryClient({
   defaultOptions: {

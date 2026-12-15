@@ -16,6 +16,8 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
+import * as SystemUI from 'expo-system-ui';
 import { TEMAS, type NombreTema, type Paleta } from '../constants/theme';
 import { resolverTema, temaAlterno, type PreferenciaTema } from '../services/theme-prefs';
 import { cargarPreferencia, guardarPreferencia, preferenciaSincrona } from '../services/theme-storage';
@@ -49,9 +51,8 @@ const Contexto = createContext<TemaContexto>(OSCURO);
  *   que cargue el JS: ver tools/web/prepare-production.cjs.)
  * - Android: AsyncStorage es asíncrono. Mientras se lee (unos milisegundos) se pinta el oscuro: la
  *   app y el navegador de rutas tienen que estar montados desde el primer render (un aviso push
- *   que abre la app en frío navega enseguida). Quien eligió el claro puede ver ese instante oscuro;
- *   evitarlo del todo exige retener el splash nativo (`expo-splash-screen`, próxima APK; ver
- *   services/theme-prefs.ts).
+ *   que abre la app en frío navega enseguida). El splash nativo, retenido en app/_layout.tsx, tapa
+ *   ese instante y se oculta aquí en cuanto se conoce la preferencia.
  *
  * El contexto cambia SOLO al cambiar de tema, nunca con los datos de la planta: es el uso que
  * React Native recomienda para un contexto (tema, sesión, idioma).
@@ -63,7 +64,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const esquema = useColorScheme();
 
   useEffect(() => {
-    if (preferencia !== undefined) return;
+    if (preferencia !== undefined) {
+      SplashScreen.hide();
+      return;
+    }
     let vivo = true;
     void cargarPreferencia(Platform.OS).then((p) => {
       if (vivo) setPref(p);
@@ -84,10 +88,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [nombre, setPreferencia],
   );
 
-  // Web: el fondo del documento y la barra del navegador siguen al tema (también tras alternar).
+  // El fondo que hay detrás de la app sigue al tema (también tras alternar). Android: la vista raíz,
+  // que se ve al rotar o al volver de segundo plano. Web: el documento y la barra del navegador.
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const fondo = TEMAS[nombre].fondo;
+    if (Platform.OS !== 'web') {
+      void SystemUI.setBackgroundColorAsync(fondo).catch(() => {});
+      return;
+    }
+    if (typeof document === 'undefined') return;
     document.documentElement.style.backgroundColor = fondo;
     document.documentElement.style.colorScheme = nombre === 'claro' ? 'light' : 'dark';
     let meta = document.querySelector('meta[name="theme-color"]');

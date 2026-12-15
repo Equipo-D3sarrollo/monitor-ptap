@@ -1,21 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { leerPreferencia, opcionesDeTema, resolverTema, temaAlterno } from './theme-prefs';
+import { readFileSync } from 'node:fs';
+import { leerPreferencia, OPCIONES_DE_TEMA, resolverTema, temaAlterno } from './theme-prefs';
+
+const appJson = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
 
 test('tema: el oscuro es el predeterminado ante cualquier valor desconocido', () => {
   for (const raw of [null, undefined, '', 'azul', 'DARK']) {
-    assert.equal(leerPreferencia(raw, 'web'), 'oscuro');
-    assert.equal(leerPreferencia(raw, 'android'), 'oscuro');
+    assert.equal(leerPreferencia(raw), 'oscuro');
   }
-  assert.equal(leerPreferencia('claro', 'android'), 'claro');
-  assert.equal(leerPreferencia('oscuro', 'web'), 'oscuro');
+  assert.equal(leerPreferencia('claro'), 'claro');
+  assert.equal(leerPreferencia('oscuro'), 'oscuro');
 });
 
-test('tema: «Según el sistema» solo en web (Android fija userInterfaceStyle dark hasta la próxima APK)', () => {
-  assert.deepEqual(opcionesDeTema('web').map((o) => o.id), ['oscuro', 'claro', 'sistema']);
-  assert.deepEqual(opcionesDeTema('android').map((o) => o.id), ['oscuro', 'claro']);
-  assert.equal(leerPreferencia('sistema', 'web'), 'sistema');
-  assert.equal(leerPreferencia('sistema', 'android'), 'oscuro', 'en Android no se puede seguir al sistema todavía');
+test('tema: «Según el sistema» se ofrece en todas las plataformas y la config nativa lo permite', () => {
+  assert.deepEqual(OPCIONES_DE_TEMA.map((o) => o.id), ['oscuro', 'claro', 'sistema']);
+  assert.equal(leerPreferencia('sistema'), 'sistema');
+  // Con otro valor, Android responde siempre lo mismo a useColorScheme() y la opción no haría nada.
+  assert.equal(appJson.expo.userInterfaceStyle, 'automatic');
 });
 
 test('tema: «Según el sistema» sigue al esquema; sin dato, oscuro', () => {

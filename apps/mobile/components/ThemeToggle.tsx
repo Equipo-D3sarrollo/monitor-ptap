@@ -19,7 +19,7 @@ const LUNA = 'M20.2 14.6A8.5 8.5 0 0 1 9.4 3.8a8.5 8.5 0 1 0 10.8 10.8Z';
 /**
  * Botón de la barra superior (a la izquierda de la campana): pasa al otro tema. Muestra el tema AL
  * QUE SE VA (sol = «pasar a claro»), que es la convención más extendida, y lo dice en su etiqueta.
- * La opción completa (incluida «Según el sistema» en web) está en Ajustes.
+ * La opción completa (incluida «Según el sistema») está en Ajustes.
  */
 function ThemeToggleBase({ color }: { color: string }) {
   const { nombre, alternar, t } = useTheme();

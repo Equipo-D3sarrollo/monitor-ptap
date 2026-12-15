@@ -2,10 +2,10 @@
   "expo": {
     "name": "Aquora",
     "slug": "monitor-ptap",
-    "version": "1.4.1",
+    "version": "1.4.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "scheme": "monitor-ptap",
     "ios": {
       "supportsTablet": false,
@@ -18,7 +18,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.ptap.monitor",
-      "versionCode": 10
+      "versionCode": 11
     },
     "web": {
       "bundler": "metro",
@@ -30,6 +30,18 @@
         "expo-router",
         {
           "asyncRoutes": "production"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#04101A",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 288,
+          "dark": {
+            "backgroundColor": "#04101A",
+            "image": "./assets/splash-icon.png"
+          }
         }
       ],
       "expo-status-bar",

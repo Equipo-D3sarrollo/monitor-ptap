@@ -1,20 +1,17 @@
 import { Platform, Pressable, Text, View } from 'react-native';
 import Ionicons from './AppIcon';
 import { anilloFoco, enfocado, estilosConTema, useTheme } from '../context/ThemeContext';
-import { opcionesDeTema } from '../services/theme-prefs';
+import { OPCIONES_DE_TEMA } from '../services/theme-prefs';
 
 /**
- * Apariencia, en Ajustes: la opción completa del tema. En web incluye «Según el sistema»; en Android
- * solo Oscuro y Claro hasta la próxima APK (ver services/theme-prefs.ts).
- *
+ * Apariencia, en Ajustes: la opción completa del tema, incluida «Según el sistema».
  */
 export function ThemePreferenceCard() {
   const { preferencia, setPreferencia, t } = useTheme();
   const styles = useStyles();
-  const opciones = opcionesDeTema(Platform.OS);
   return (
     <View style={styles.card} role="radiogroup" aria-label="Tema de la aplicación">
-      {opciones.map((o, i) => {
+      {OPCIONES_DE_TEMA.map((o, i) => {
         const on = o.id === preferencia;
         return (
           <Pressable
@@ -41,7 +38,7 @@ export function ThemePreferenceCard() {
       <Text style={styles.hint}>
         {Platform.OS === 'web'
           ? 'Se guarda en este navegador. «Según el sistema» sigue el modo claro u oscuro del equipo.'
-          : 'Se guarda en este dispositivo.'}
+          : 'Se guarda en este teléfono. «Según el sistema» sigue el modo claro u oscuro de Android.'}
       </Text>
     </View>
   );
