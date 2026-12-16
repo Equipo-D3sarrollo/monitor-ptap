@@ -75,6 +75,7 @@ export function semanticErrors(mapping: unknown): string[] {
         max?: unknown;
         opMin?: unknown;
         opMax?: unknown;
+        opWarnLevels?: unknown;
         writable?: unknown;
         stateEncoding?: { bits?: { open: number; close: number; fault: number } };
         write?: {
@@ -113,6 +114,17 @@ export function semanticErrors(mapping: unknown): string[] {
 
       if (typeof s.opMin === 'number' && typeof s.opMax === 'number' && s.opMin >= s.opMax) {
         errors.push(`${label}: opMin >= opMax (${s.opMin} >= ${s.opMax}) en "${String(s.domainKey)}"`);
+      }
+
+      if (Array.isArray(s.opWarnLevels)) {
+        if (!/^tank\d+Level$/.test(String(s.domainKey))) {
+          errors.push(`${label}: opWarnLevels solo vale en tank<N>Level, no en "${String(s.domainKey)}"`);
+        }
+        for (const n of s.opWarnLevels) {
+          if ((typeof s.opMin === 'number' && n <= s.opMin) || (typeof s.opMax === 'number' && n >= s.opMax)) {
+            errors.push(`${label}: opWarnLevels ${String(n)} fuera de opMin/opMax en "${String(s.domainKey)}"`);
+          }
+        }
       }
 
       // sourceBuffer debe nombrar un buffer real del canal declarado en esa planta.

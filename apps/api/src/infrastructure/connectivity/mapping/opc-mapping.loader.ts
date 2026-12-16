@@ -261,6 +261,8 @@ export interface SignalMapping {
   /** Rango operativo/normativo (se expone en el DTO para que el front lo muestre). */
   opMin?: number | null;
   opMax?: number | null;
+  /** Solo en `tank<N>Level`: niveles (m) con aviso amarillo al bajar de ellos. */
+  opWarnLevels?: number[];
   /**
    * Rango operativo que CAMBIA segun el dia. Cuando esta, MANDA sobre opMin/opMax para el tipo de
    * dia que toque; `opMin`/`opMax` quedan como valor por defecto. El caudal de salida de La Voragine
@@ -382,6 +384,7 @@ interface RawSignal {
   max?: number;
   opMin?: number;
   opMax?: number;
+  opWarnLevels?: number[];
   opRangeByDay?: { semana?: RangoOperativo; finde?: RangoOperativo };
   mappingStatus?: string;
   confidence?: string;
@@ -1077,6 +1080,7 @@ export function loadMapping(explicitPath?: string): LoadedMapping {
         max: typeof s.max === 'number' ? s.max : null,
         opMin: typeof s.opMin === 'number' ? s.opMin : null,
         opMax: typeof s.opMax === 'number' ? s.opMax : null,
+        ...(s.opWarnLevels ? { opWarnLevels: s.opWarnLevels } : {}),
         ...(s.opRangeByDay ? { opRangeByDay: s.opRangeByDay } : {}),
         mappingStatus: s.mappingStatus === 'unmapped' ? 'unmapped' : 'mapped',
         confidence: (s.confidence as SignalMapping['confidence']) ?? 'inferred',

@@ -3,7 +3,7 @@ import { PlantCache } from '../../infrastructure/connectivity/pipeline/plant-cac
 import { PlantPipelineService } from '../../infrastructure/connectivity/pipeline/plant-pipeline.service';
 import { dedupeDay } from './notification-day';
 import { NotificationRepository, type NewNotification } from './notification.repository';
-import { analyzeTanks, type TankSample } from './tank-overflow.analyzer';
+import { analyzeTanks, analyzeWarnLevels, type TankSample } from './tank-overflow.analyzer';
 
 /**
  * Vigila los tanques que pasan de su máximo y avisa DICIENDO CUÁL DE LOS DOS CASOS ES
@@ -30,6 +30,9 @@ export class TankOverflowDetector implements OnModuleInit, OnModuleDestroy {
    * corregido: no se inventa una altura, se dice "el tanque llegó a estar aquí".
    */
   private readonly maxObservado = new Map<string, Map<string, number>>();
+
+  /** plantId → (tank<N> → (umbral intermedio → día del cruce)). Ver `analyzeWarnLevels`. */
+  private readonly cruces = new Map<string, Map<string, Map<number, string>>>();
 
   constructor(
     @Inject(PlantPipelineService) private readonly pipeline: PlantPipelineService,
@@ -82,6 +85,28 @@ export class TankOverflowDetector implements OnModuleInit, OnModuleDestroy {
           if (await this.repo.create(n)) created++;
         }
 
+        for (const s of this.pipeline.getMapping().signals) {
+          const tankN = Number(/^tank(\d+)Level$/.exec(s.domainKey)?.[1]);
+          if (s.plantId !== plant.plantId || !s.opWarnLevels || !tankN) continue;
+          const dia = dedupeDay(now);
+          const cruces = this.ensure(this.ensure(this.cruces, plant.plantId), `tank${tankN}`);
+          for (const a of analyzeWarnLevels(snapshot, tankN, s.opWarnLevels, cruces, dia, now)) {
+            const n: NewNotification = {
+              kind: 'tank_level',
+              severity: 'warning',
+              plantId: snapshot.plantId,
+              subject: `tank${tankN}`,
+              title: a.title,
+              message: a.message,
+              action: a.action,
+              day: dia,
+              // Sin esto, el aviso de un umbral taparía el de los demás: misma gravedad, mismo día.
+              eventId: `nivel-${a.umbralM}`,
+            };
+            if (await this.repo.create(n)) created++;
+          }
+        }
+
         // La historia se actualiza SIEMPRE, con findings o sin ellos: el nivel de hoy es el
         // "anterior" del próximo barrido, y el máximo observado sirve aunque nunca pase del tope.
         this.recordLevels(snapshot.signals, hist, maxObs, now.getTime());
@@ -109,11 +134,11 @@ export class TankOverflowDetector implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private ensure<V>(mapa: Map<string, Map<string, V>>, plantId: string): Map<string, V> {
-    let m = mapa.get(plantId);
+  private ensure<K, V>(mapa: Map<string, Map<K, V>>, clave: string): Map<K, V> {
+    let m = mapa.get(clave);
     if (!m) {
-      m = new Map<string, V>();
-      mapa.set(plantId, m);
+      m = new Map<K, V>();
+      mapa.set(clave, m);
     }
     return m;
   }

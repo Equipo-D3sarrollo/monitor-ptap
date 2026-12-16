@@ -315,3 +315,60 @@ export function analyzeTanks(
 
   return out;
 }
+
+/** Cuánto tiene que subir el nivel sobre un umbral para que pueda volver a avisar (m). */
+export const MARGEN_REARME_M = 0.05;
+
+export interface AvisoIntermedio {
+  umbralM: number;
+  title: string;
+  message: string;
+  action: string;
+}
+
+/**
+ * Avisos amarillos al bajar de un nivel intermedio (`opWarnLevels`), por encima del mínimo.
+ *
+ * Se avisa el día del CRUCE y no se repite los días siguientes mientras el tanque siga bajo: hace
+ * falta que suba `MARGEN_REARME_M` sobre el umbral para rearmarlo. Durante ese día el aviso se
+ * devuelve en cada barrido a propósito: si la base falló se reintenta, y si ya existe lo descarta
+ * la deduplicación.
+ *
+ * @param cruces umbral → día del cruce; '' = cruzado sin aviso propio, porque en el mismo barrido
+ *   se cruzó uno más bajo o el mínimo. Se modifica aquí.
+ */
+export function analyzeWarnLevels(
+  snapshot: PlantSnapshotDto,
+  tankN: number,
+  umbrales: number[],
+  cruces: Map<number, string>,
+  hoy: string,
+  now: Date = new Date(),
+): AvisoIntermedio[] {
+  const signal = snapshot.signals[`tank${tankN}Level`];
+  const levelM = numeric(signal);
+  if (!signal?.usable || levelM === null || levelM < 0) return [];
+  const edad = edadHoras(signal.ts, now);
+  if (edad !== null && edad >= ANTIGUEDAD_MAXIMA_H) return [];
+
+  for (const u of umbrales) if (levelM >= u + MARGEN_REARME_M) cruces.delete(u);
+
+  const minM = signal.opMin ?? null;
+  const bajoMinimo = minM !== null && levelM < minM;
+  const nuevos = umbrales.filter((u) => levelM < u && !cruces.has(u));
+  const masBajo = Math.min(...nuevos);
+  for (const u of nuevos) cruces.set(u, !bajoMinimo && u === masBajo ? hoy : '');
+  if (bajoMinimo) return []; // ya lo cubre el aviso crítico del mínimo
+
+  const contexto = contextoDe(snapshot, tankN, levelM, signal.opMax ?? null, inletFlow(snapshot.signals));
+  return umbrales
+    .filter((u) => levelM < u && cruces.get(u) === hoy)
+    .map((u) => ({
+      umbralM: u,
+      title: `${signal.label ?? `Tanque ${tankN}`}: por debajo de ${fmt(u)} m`,
+      message:
+        `El nivel (${fmt(levelM)} m) está por debajo del aviso intermedio de ${fmt(u)} m` +
+        `${minM !== null ? `; el mínimo de servicio es ${fmt(minM)} m` : ''}. Datos: ${contexto}.`,
+      action: 'Vigila el tanque: revisa la entrada de agua y el consumo antes de que llegue al mínimo.',
+    }));
+}
