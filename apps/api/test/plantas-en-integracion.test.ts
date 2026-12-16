@@ -157,7 +157,7 @@ test('mapping de PRODUCCIÓN: Cabuyo salió de integración con los 6 tags del i
   });
   assert.deepEqual(
     (cabuyo.signals ?? []).map((s) => s.domainKey).sort(),
-    ['inletFlow1', 'inletPressure1', 'outletFlow1', 'valve1', 'valve1Position', 'valve2', 'valve2State'],
+    ['inletFlow1', 'inletPressure1', 'outletFlow1', 'tank1Level', 'tank1Volume', 'valve1', 'valve1Position', 'valve2', 'valve2State'],
   );
 });
 
@@ -193,9 +193,9 @@ test('validate:mapping, loadMapping() y la resolución de namespaces aceptan una
     assert.equal(cargado.targets.filter((t) => t.plantId === id).length, 0, `${id}: nada que suscribir`);
     assert.equal(cargado.signals.filter((s) => s.plantId === id).length, 0, `${id}: nada que extraer`);
   }
-  // Cabuyo: sus 3 buffers de datos (las MSG no se suscriben) y sus 7 señales (6 + la consigna de la Fase 4).
+  // Cabuyo: sus 3 buffers de datos (las MSG no se suscriben) y sus 9 señales (6 + la consigna de la Fase 4 + nivel y volumen del tanque).
   assert.deepEqual(cargado.targets.filter((t) => t.plantId === 'cabuyo').map((t) => t.browseName).sort(), ['INT_IN_CABUYO', 'INT_OUT_CABUYO', 'REAL_IN_CABUYO']);
-  assert.equal(cargado.signals.filter((s) => s.plantId === 'cabuyo').length, 7);
+  assert.equal(cargado.signals.filter((s) => s.plantId === 'cabuyo').length, 9);
   // Las que tienen buffers: la regla de liveness de las plantas sin buffers no las toca.
   for (const id of CON_BUFFERS) {
     assert.ok(cargado.targets.some((t) => t.plantId === id), `${id} tiene al menos un buffer de datos`);
@@ -360,7 +360,7 @@ test(
       // Cabuyo: su snapshot trae sus señales, ya no un cascarón vacío.
       assert.deepEqual(
         Object.keys(cache.get('cabuyo')!.signals).sort(),
-        ['inletFlow1', 'inletPressure1', 'outletFlow1', 'valve1', 'valve1Position', 'valve2', 'valve2State'],
+        ['inletFlow1', 'inletPressure1', 'outletFlow1', 'tank1Level', 'tank1Volume', 'valve1', 'valve1Position', 'valve2', 'valve2State'],
       );
       assert.equal(pipeline.getDeadLetter().recent.filter((e) => PENDIENTES.includes(e.plantId)).length, 0, 'sin señales no hay dead-letters');
 
@@ -391,7 +391,7 @@ test(
       }
       const basicoCabuyo = rest.basicStatus('cabuyo');
       assert.equal('integrationPending' in basicoCabuyo, false, 'cabuyo: ya no está en integración');
-      assert.equal(basicoCabuyo.waterAvailable, null, 'cabuyo: sin tanque mapeado, nunca un falso «hay agua»');
+      assert.equal(basicoCabuyo.waterAvailable, false, 'cabuyo: el servidor local publica nivel 0 en su tanque → no hay agua');
     } finally {
       pipeline.onModuleDestroy();
       await adapter.stop();

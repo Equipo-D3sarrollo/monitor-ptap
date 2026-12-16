@@ -127,6 +127,13 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
     assert.equal(cabuyoSnapshot.signals[domainKey].value, cabuyoRaw.values[index], `${domainKey}: conserva el valor del índice entregado`);
   }
 
+  // Tanque confirmado por el operario (2026-12-16): el escenario publica lo leído en campo en [5] y [6].
+  for (const [domainKey, value, unit] of [['tank1Level', 1.122, 'm'], ['tank1Volume', 11.559, 'm³']] as const) {
+    const signal = cabuyoSnapshot.signals[domainKey];
+    assert.deepEqual([signal.value, signal.unit, signal.confidence], [value, unit, 'confirmed'], domainKey);
+    assert.deepEqual([signal.opMin, signal.opMax], [undefined, undefined], `${domainKey}: rango operativo pendiente`);
+  }
+
   const report = adapter.getSimulationReport();
   // Las CONSIGNAS (Fase 4, `write.setpoint`) no son válvulas on/off del modelo: el simulador las
   // lleva por su apertura (REAL_IN) y no aparecen en el informe de válvulas.

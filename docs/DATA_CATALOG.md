@@ -87,7 +87,7 @@ Fuente: `REAL_IN_VORAGINE` (Float[50], nsUri `AQUATECH4`, `g=93BAFF92-FF57-4877-
 | Índice | domainKey | Señal | Unidad | Validez | Rango operativo | Confianza |
 |---|---|---|---|---|---|---|
 | 0 | `valve1` | Válvula de salida | — | — | — | confirmed |
-| 0 | `inletFlow1` | Caudal de entrada | l/s | 0 a 1000 | — | confirmed |
+| 0 | `inletFlow1` | Caudal de entrada | l/s | 0 a 1000 | 4 a 9 | confirmed |
 | 1 | `valve2` | Válvula de entrada | — | — | — | confirmed |
 | 1 | `valve1State` | Estado válvula de salida | — | — | — | confirmed |
 | 1 | `valve2State` | Estado válvula de entrada | — | — | — | confirmed |
@@ -133,10 +133,10 @@ Fuente: `REAL_IN_MONTEBELLO` (Float[50], nsUri `AQUATECH4`, `g=EBA8E3EB-53A2-0CC
 | Índice | domainKey | Señal | Unidad | Validez | Rango operativo | Confianza |
 |---|---|---|---|---|---|---|
 | 0 | `valve1` | Válvula de salida | — | — | — | confirmed |
-| 0 | `inletFlow1` | Caudal de entrada 1 | l/s | 0 a 1000 | — | confirmed |
+| 0 | `inletFlow1` | Caudal de entrada 1 | l/s | 0 a 1000 | 8 a 13 | confirmed |
 | 1 | `valve2` | Válvula de entrada | — | — | — | confirmed |
-| 5 | `inletFlow2` | Caudal de entrada 2 | l/s | 0 a 1000 | — | confirmed |
-| 10 | `outletFlow1` | Caudal de salida | l/s | 0 a 1000 | — | confirmed |
+| 5 | `inletFlow2` | Caudal de entrada 2 | l/s | 0 a 1000 | 18 a 24 | confirmed |
+| 10 | `outletFlow1` | Caudal de salida | l/s | 0 a 1000 | 20 a 33 | confirmed |
 | 15 | `inletPressure1` | Presión de entrada 1 | psi | -15 a 232 | — | confirmed |
 | 16 | `inletPressure2` | Presión de entrada 2 | psi | -15 a 232 | — | confirmed |
 | 17 | `outletPressure1` | Presión de salida | psi | -15 a 232 | — | confirmed |
@@ -150,15 +150,15 @@ Fuente: `REAL_IN_CASCAJAL` (Float[50], nsUri `AQUATECH4`, `g=F0C27430-68DC-74D7-
 | Índice | domainKey | Señal | Unidad | Validez | Rango operativo | Confianza |
 |---|---|---|---|---|---|---|
 | 0 | `valve1` | Válvula de salida | — | — | — | confirmed |
-| 0 | `outletFlow1` | Caudal de salida 1 | l/s | 0 a 1000 | — | confirmed |
+| 0 | `outletFlow1` | Caudal de salida 1 | l/s | 0 a 1000 | 2 a 5 | confirmed |
 | 1 | `valve2` | Válvula de entrada | — | — | — | confirmed |
 | 1 | `valve1State` | Estado válvula 1 | — | — | — | confirmed |
 | 5 | `tank1Level` | Nivel tanque 1 | m | 0 a 5 | 1 a 3 | confirmed |
 | 6 | `tank1Volume` | Volumen tanque 1 | m³ | 0 a 10000 | — | confirmed |
-| 7 | `outletFlow2` | Caudal de salida 2 | l/s | 0 a 1000 | — | confirmed |
+| 7 | `outletFlow2` | Caudal de salida 2 | l/s | 0 a 1000 | 0.98 a 3.5 | confirmed |
 | 12 | `outletPressure1` | Presión de salida 1 | psi | -15 a 232 | — | confirmed |
 | 13 | `outletPressure2` | Presión de salida 2 | psi | -15 a 232 | — | confirmed |
-| 14 | `inletFlow1` | Caudal de entrada 1 | l/s | 0 a 1000 | — | confirmed |
+| 14 | `inletFlow1` | Caudal de entrada 1 | l/s | 0 a 1000 | 0.98 a 43 | confirmed |
 | 19 | `inletPressure1` | Presión de entrada | psi | -15 a 232 | — | inferred |
 
 ### Km 18 (`km18`) — 10 señales
@@ -237,14 +237,14 @@ Fuente: `REAL_IN_CARBONERO` (Float[50], nsUri `AQUATECH4`, `g=A1323D1F-4114-A49D
 | 0 | `valve1` | Válvula de salida | — | — | — | confirmed |
 | 0 | `inletFlow1` | Caudal de entrada | l/s | 0 a 1000 | — | confirmed |
 | 1 | `valve2` | Válvula de entrada | — | — | — | confirmed |
-| 2 | `inletTurbidity` | Turbiedad de entrada | NTU | 0 a 1000 | 0 a 5 | confirmed |
+| 2 | `inletTurbidity` | Turbiedad de entrada | NTU | 0 a 1000 | ≤ 20 | confirmed |
 | 3 | `inletOxygen` | Oxígeno de entrada | mg/L | 0 a 20 | 4 a 15 | confirmed |
 | 4 | `conductivity` | Conductividad | µS/cm | 0 a 10000 | 0.1 a 1000 | confirmed |
 | 5 | `inletPh` | pH de entrada | pH | 0 a 14 | 5.5 a 9 | confirmed |
 | 6 | `inletTemperature` | Temperatura de entrada | °C | 0 a 50 | 10 a 30 | confirmed |
 | 7 | `tank1Level` | Nivel tanque 1 | m | 0 a 5 | 1 a 2.8 | confirmed |
 | 8 | `tank1Volume` | Volumen tanque 1 | m³ | 0 a 10000 | — | confirmed |
-| 11 | `outletTurbidity` | Turbiedad de salida | NTU | 0 a 1000 | 0 a 1 | confirmed |
+| 11 | `outletTurbidity` | Turbiedad de salida | NTU | 0 a 1000 | ≤ 2 | confirmed |
 | 13 | `outletPh` | pH de salida | pH | 0 a 14 | 6 a 8 | confirmed |
 | 14 | `outletTemperature` | Temperatura de salida | °C | 0 a 50 | 10 a 30 | confirmed |
 | 20 | `outletPressure1` | Presión de salida | psi | -15 a 232 | 1 a 3 | confirmed |
@@ -259,9 +259,9 @@ Fuente: `REAL_IN_SIRENA` (Float[50], nsUri `AQUATECH4`, `g=A7B368C5-2F51-723A-81
 |---|---|---|---|---|---|---|
 | 0 | `valve1` | Válvula de salida | — | — | — | confirmed |
 | 0 | `valve1State` | Estado de la válvula 1 | — | — | — | inferred |
-| 0 | `inletFlow1` | Caudal de entrada | l/s | 0 a 1000 | — | confirmed |
+| 0 | `inletFlow1` | Caudal de entrada | l/s | 0 a 1000 | 16 a 25 | confirmed |
 | 1 | `valve2` | Válvula de entrada | — | — | — | confirmed |
-| 2 | `inletTurbidity` | Turbiedad de entrada | NTU | 0 a 1000 | — | confirmed |
+| 2 | `inletTurbidity` | Turbiedad de entrada | NTU | 0 a 1000 | ≤ 20 | confirmed |
 | 3 | `inletOxygen` | Oxígeno de entrada | mg/L | 0 a 20 | — | confirmed |
 | 4 | `conductivity` | Conductividad de entrada | µS/cm | 0 a 10000 | — | confirmed |
 | 5 | `inletPh` | pH de entrada | pH | 0 a 14 | — | confirmed |
@@ -269,7 +269,7 @@ Fuente: `REAL_IN_SIRENA` (Float[50], nsUri `AQUATECH4`, `g=A7B368C5-2F51-723A-81
 | 7 | `tank1Level` | Nivel tanque 1 | m | 0 a 5 | 1 a 2.8 | confirmed |
 | 8 | `tank1Volume` | Volumen tanque 1 | m³ | 0 a 10000 | — | confirmed |
 | 9 | `outletFlow1` | Caudal de salida | l/s | 0 a 1000 | — | confirmed |
-| 11 | `outletTurbidity` | Turbiedad de salida | NTU | 0 a 1000 | — | confirmed |
+| 11 | `outletTurbidity` | Turbiedad de salida | NTU | 0 a 1000 | ≤ 2 | confirmed |
 | 12 | `outletChlorine` | Cloro de salida | mg/L | 0 a 10 | — | confirmed |
 | 13 | `outletPh` | pH de salida | pH | 0 a 14 | — | confirmed |
 | 14 | `outletTemperature` | Temperatura de salida | °C | 0 a 50 | — | confirmed |
@@ -282,7 +282,7 @@ Fuente: `REAL_IN_SIRENA` (Float[50], nsUri `AQUATECH4`, `g=A7B368C5-2F51-723A-81
 | 31 | `tank3Volume` | Volumen tanque 3 | m³ | 0 a 10000 | — | confirmed |
 | 32 | `tank4Volume` | Volumen tanque 4 | m³ | 0 a 10000 | — | confirmed |
 
-### Cabuyo (`cabuyo`) — 7 señales
+### Cabuyo (`cabuyo`) — 9 señales
 
 Fuente: `INT_OUT_CABUYO` (Int16[10], nsUri `AQUATECH4`, `g=4A2238DA-AE10-9D0D-1F37-988B99A50632`)
 Fuente: `INT_IN_CABUYO` (Int16[10], nsUri `AQUATECH4`, `g=17F74BB0-F31C-E8ED-4AA4-12582C2323C1`)
@@ -291,10 +291,12 @@ Fuente: `REAL_IN_CABUYO` (Float[30], nsUri `AQUATECH4`, `g=95602685-4CD8-F2A1-45
 | Índice | domainKey | Señal | Unidad | Validez | Rango operativo | Confianza |
 |---|---|---|---|---|---|---|
 | 0 | `valve2` | Válvula de entrada | — | — | — | confirmed |
-| 0 | `inletFlow1` | Caudal de entrada | l/s | 0 a 1000 | — | confirmed |
+| 0 | `outletFlow1` | Caudal de salida | l/s | 0 a 1000 | — | confirmed |
 | 1 | `valve1` | Válvula de salida | % | 0 a 100 | — | confirmed |
 | 1 | `valve2State` | Estado válvula de entrada | — | — | — | confirmed |
-| 7 | `outletFlow1` | Caudal de salida | l/s | 0 a 1000 | — | confirmed |
+| 5 | `tank1Level` | Nivel tanque 1 | m | 0 a 5 | — | confirmed |
+| 6 | `tank1Volume` | Volumen tanque 1 | m³ | 0 a 10000 | — | confirmed |
+| 7 | `inletFlow1` | Caudal de entrada | l/s | 0 a 1000 | — | confirmed |
 | 12 | `inletPressure1` | Presión de entrada | psi | -15 a 232 | — | confirmed |
 | 16 | `valve1Position` | Válvula de salida | % | 0 a 100 | — | confirmed |
 
@@ -347,12 +349,11 @@ Fuente: `REAL_IN_CABUYO` (Float[30], nsUri `AQUATECH4`, `g=95602685-4CD8-F2A1-45
 - Excepción: alto-los-mangos.signals mapea 6 señales de DATOS_REAL_IN_MANGOS (g=ECA4ABBE-2E70-B864-5B3D-B2E9D1FB7830, único buffer realIn del sitio fusionado): caudal de entrada[0] y salida[7] l/s; tanque 1 nivel[5] m (lleno a 2.5 m, confirmado por operador) y volumen[6] m³; presión de entrada[12] y salida[13] psi (op 1–3). confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-14), NO del L5X ni de documento oficial en el repo.
 - Excepción: voragine.signals mapea 6 señales de REAL_IN_VORAGINE (g=93BAFF92-FF57-4877-74E4-B7CC1EFAE6B3, único realIn del sitio): caudal de entrada[0] y salida[7] l/s; presión de entrada[12] y salida[13] psi (sin rango operativo entregado); tanque único = nivel[5]/volumen[6], rango operativo 1–1.97 m y lleno confirmado a 1.97 m. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).
 - Excepción: km18.signals mapea 8 señales de REAL_IN_KM18 (g=1C72A21A-8F36-327C-C0AC-CA7A9AA60D96, único realIn del sitio): caudal de entrada[0] y salida[7] l/s; presión de entrada[12] y salida[13] psi (sin rango operativo entregado); tanque 1 = nivel[5]/volumen[6] y tanque 2 = nivel[14]/volumen[15], ambos con rango operativo 1–2 m y lleno confirmado a 2 m. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).
-- Excepción: sirena.signals mapea 21 señales, TODAS con sourceBuffer REAL_IN_SIRENA (g=A7B368C5-2F51-723A-8108-500CFEB52374; el canal realIn también tiene los buffers de tanque REAL_TK2/TK3_SIRENA de 10 elementos). Entrada: caudal[0], turbiedad[2], oxígeno[3], conductividad[4], pH[5], temperatura[6], presión[20]. Salida: caudal[9], turbiedad[11], cloro[12], pH[13], temperatura[14], presión[21]. Tanques PROPIOS con lleno confirmado: 1 = nivel[7]/volumen[8] (op 1–2.8 m); 2 = nivel[22]/volumen[30], 3 = nivel[23]/volumen[31], 4 = nivel[24]/volumen[32] (op 1–2.5 m c/u). OJO: en soledad los índices 22/23/30/31 son tanques de OTRAS plantas — los índices no son transferibles. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).
+- Excepción: sirena.signals mapea 21 señales, TODAS con sourceBuffer REAL_IN_SIRENA (g=A7B368C5-2F51-723A-8108-500CFEB52374; el canal realIn también tiene los buffers de tanque REAL_TK2/TK3_SIRENA de 10 elementos). Entrada: caudal[0], turbiedad[2], oxígeno[3], conductividad[4], pH[5], temperatura[6], presión[20]. Salida: caudal[9], turbiedad[11], cloro[12], pH[13], temperatura[14], presión[21]. Tanques PROPIOS con lleno confirmado: 1 = nivel[7]/volumen[8] (op 1–2.8 m); 2 = nivel[22]/volumen[30], 3 = nivel[23]/volumen[31], 4 = nivel[24]/volumen[32] (op 1–2.5 m c/u). OJO: en soledad los índices 22/23/30/31 son sus tanques lejanos de San Antonio y El Quijote — los índices no son transferibles. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15).
 - Excepción: pichinde.signals mapea 2 señales de REAL_IN_PICHINDE (g=C9C97734-E939-9008-A41E-9CA37BB7A2D0, único realIn del sitio): presión de entrada[10] y presión de salida[11] psi (sin rango operativo entregado). confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-15). El operador sospecha que el buffer trae más señales y que el sitio podría ser anidado hijo — pendiente de revisar.
 - Excepción: carbonero.signals mapea 12 señales de REAL_IN_CARBONERO (g=A1323D1F-4114-A49D-746E-D6DDBB3C7DE3): entrada = caudal[0] l/s, turbiedad[2] NTU, oxígeno[3] mg/L, conductividad[4] µS/cm, pH[5], temperatura[6] °C; tanque 1 = nivel[7] m, volumen[8] m³; salida = turbiedad[11] NTU, pH[13], temperatura[14] °C, presión[20] psi. confidence: CONFIRMED (cliente, 2026-07-21) — confirmación del operador (2026-07-14), NO del L5X ni de documento oficial en el repo.
 - Validez de presiones: [-15, 232] psi. El min NO es 0: los transmisores manométricos derivan bajo cero (Campoalegre salida 1 leyó -0.74 psi real el 2026-07-15) y el vacío físico llega a ≈ -14.7 psi. Bajo -15 psi es imposible físico ⇒ OUT_OF_RANGE (sensor/escala dañados; p. ej. Carbonero salida -57 psi). PENDIENTE verificar contra HMI: Cascajal presión de entrada lee 384 psi (¿unidad/índice/escala?).
 - opMin/opMax = rango OPERATIVO/normativo entregado por el operador (insumo de alarmas futuras). NO confundir con min/max, que son límites de validez física: una lectura fuera de [opMin,opMax] pero dentro de [min,max] es un dato REAL y usable (p. ej. pH de salida 5.8 o tanque en 0.5 m) que la UI debe mostrar, no descartar.
-- Topología de san-antonio y quijote verificada por browse: son sitios mínimos reales (solo un buffer de tanque + MSG_READ). topologyVerified: true.
 - PLANTAS EN INTEGRACIÓN (alta 2026-10-19): cabuyo (Cabuyo) quedó INTEGRADA el 2026-11-10 con la ficha del integrador del PLC (Brayan Grueso, Telcobras, 2026-11-09/10): 6 tags (REAL_IN/INT_IN/INT_OUT_CABUYO, MSG_READ_CABUYO primaria, MSG_READ_INT_CABUYO, MSG_WRITE_INT_CABUYO), caudales, presión de entrada, apertura de la válvula de salida (su consigna valve1 es la Fase 4, autorizada por Operación el 2026-11-13) y mando de la válvula de entrada (bitmask, sostenida, stateVerified: false). Su connection queda UNMAPPED con sourceBuffer MSG_READ_CABUYO: DN/ER/TO pendientes, pedir sus GUID al integrador (no hubo lectura del PLC). luisa (La Luisa), leonera (La Leonera) y gloria (Gloria) siguen dadas de alta SIN señales, a la espera de que el integrador las suba al PLC maestro: sin buffer, NodeId ni índice no hay nada que mapear y no se inventa nada (opcBuffers: {}, connection unmapped con DN/ER/TO en null, signals: []). Equipo declarado por el cliente en las cuatro: válvula de entrada on/off, válvula de salida proporcional (% de apertura + consigna 0–100 %), caudal de entrada, caudal de salida y presión de entrada; solo La Leonera tiene además 1 tanque con sensor de nivel, con datos aún desconocidos. Lo que el integrador debe entregar por planta y los pasos para conectarlas: docs/plc/PLANTAS_NUEVAS_CABUYO_LUISA_LEONERA_GLORIA.md.
 - VÁLVULAS, ENTREGA DEL INTEGRADOR DEL 2026-10-23 (corrige la del 2026-10-16): la orden ya no se deja SOSTENIDA (el 1 que dejaba la app chocaba con la HMI); el bit de mando se mantiene en 1 solo hasta que el PLC informa abierta/cerrada (según el verbo) o falla, y vuelve a 0 (pulse.feedback, tope 120 s, minHoldMs 20 s). Solo La Vorágine tiene entregados sus bits de realimentación (INT_IN_VORAGINE[1]): sus dos válvulas pasan a esa forma. Soledad (valve1), Cascajal (valve1, valve2) y Campoalegre (valve1, valve2) quedan en writable: false con _nota hasta que el integrador entregue los suyos; su write sostenido se conserva SOLO para la limpieza de bits huérfanos, que al conectar el puente apaga los bits de mando que sigan puestos sin una orden viva. Sirena, Carbonero y las de pulso de 300 ms (4096) no cambian.
 - displayName es provisional (displayNameProvisional: true) hasta confirmación escrita de la planta.

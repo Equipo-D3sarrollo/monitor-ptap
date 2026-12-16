@@ -21,5 +21,9 @@
       "_nota": "Señal SOSTENIDA desde el 2026-10-16: ya no hay pulse.until (INT_IN[1] = 1) que la suelte, así que untilIdleValue no se usa. Se deja el 1025 que valía INT_IN[1] en reposo (2026-08-15) por si se vuelve a la forma anterior.",
       "untilIdleValue": 1025
     }
+  },
+  "initialValues": {
+    "cabuyo/REAL_IN_CABUYO[5]": 1.122,
+    "cabuyo/REAL_IN_CABUYO[6]": 11.559
   }
 }

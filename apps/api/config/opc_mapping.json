@@ -3365,6 +3365,32 @@
         },
         {
           "buffer": "realIn",
+          "index": 5,
+          "domainKey": "tank1Level",
+          "label": "Nivel tanque 1",
+          "_nota": "FUENTE: confirmado por el operario de Cabuyo el 2026-12-16: REAL_IN_CABUYO[5] = altura/nivel del tanque (m). Lecturas en UaExpert: 2026-12-15, [5] = 1.122 y [6] = 11.559; 2026-12-16, [5] = 1.332 y [6] = 13.72 (razón ≈ 10.3 m² los dos días). opMin/opMax PENDIENTES: los entrega Operación.",
+          "unit": "m",
+          "min": 0,
+          "max": 5,
+          "mappingStatus": "mapped",
+          "confidence": "confirmed",
+          "writable": false
+        },
+        {
+          "buffer": "realIn",
+          "index": 6,
+          "domainKey": "tank1Volume",
+          "label": "Volumen tanque 1",
+          "_nota": "FUENTE: confirmado por el operario de Cabuyo el 2026-12-16: REAL_IN_CABUYO[6] = cubicaje/volumen del tanque (m³). Lecturas en UaExpert: 2026-12-15, [5] = 1.122 y [6] = 11.559; 2026-12-16, [5] = 1.332 y [6] = 13.72 (razón ≈ 10.3 m² los dos días).",
+          "unit": "m³",
+          "min": 0,
+          "max": 10000,
+          "mappingStatus": "mapped",
+          "confidence": "confirmed",
+          "writable": false
+        },
+        {
+          "buffer": "realIn",
           "index": 12,
           "domainKey": "inletPressure1",
           "label": "Presión de entrada",
