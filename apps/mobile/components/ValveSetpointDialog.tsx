@@ -34,6 +34,8 @@ interface Props {
   plantName: string;
   /** Apertura medida ahora (valve<N>Position). */
   positionPct: number | null;
+  /** El PLC no informa la apertura real (`stateTrusted: false`). */
+  positionUntrusted?: boolean;
   /** Última consigna escrita, si se conoce. */
   setpointPct: number | null;
   limites: { min: number; max: number; unit: string | null };
@@ -41,7 +43,7 @@ interface Props {
   onCancel: () => void;
 }
 
-export function ValveSetpointDialog({ visible, valveName, plantName, positionPct, setpointPct, limites, onContinue, onCancel }: Props) {
+export function ValveSetpointDialog({ visible, valveName, plantName, positionPct, positionUntrusted, setpointPct, limites, onContinue, onCancel }: Props) {
   const { t } = useTheme();
   const styles = useStyles();
   const reducedMotion = useReducedMotion();
@@ -92,7 +94,7 @@ export function ValveSetpointDialog({ visible, valveName, plantName, positionPct
           <View style={styles.detalle}>
             <View style={styles.fila}>
               <Text style={styles.label}>Apertura actual</Text>
-              <Text style={styles.valor}>{textoApertura(positionPct).replace(/^Apertura /, '')}</Text>
+              <Text style={styles.valor}>{textoApertura(positionPct, positionUntrusted).replace(/^Apertura /, '')}</Text>
             </View>
             <View style={styles.fila}>
               <Text style={styles.label}>Consigna vigente</Text>
@@ -124,7 +126,7 @@ export function ValveSetpointDialog({ visible, valveName, plantName, positionPct
           </View>
           <View style={styles.leyenda}>
             <Text style={styles.leyendaTexto}>{min}{unidad}</Text>
-            <Text style={styles.leyendaTexto}>▏ apertura actual</Text>
+            {positionPct !== null && <Text style={styles.leyendaTexto}>▏ apertura actual</Text>}
             <Text style={styles.leyendaTexto}>{max}{unidad}</Text>
           </View>
 

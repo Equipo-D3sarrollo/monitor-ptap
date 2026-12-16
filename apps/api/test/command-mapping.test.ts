@@ -415,6 +415,7 @@ test('mapping de PRODUCCIÓN: Cabuyo — la ENTRADA on/off en bitmask (bits ajen
   assert.ok(/PENDIENTES DEL INTEGRADOR/.test(String(salida?.write?._riesgo)) && /AUTORIZADA por Operación el 2026-11-13/.test(String(salida?.write?._riesgo)));
   assert.equal(por('valve1Position')?.writable, false);
   assert.equal(por('valve1Position')?.flowDomainKey, 'outletFlow1');
+  assert.equal(por('valve1Position')?.stateTrusted, false, 'el PLC no envía la apertura real (UaExpert, 2026-12-16)');
 
   const entrada = por('valve2');
   assert.equal(entrada?.flowDomainKey, 'inletFlow1', 'la entrada se juzga con SU caudal');

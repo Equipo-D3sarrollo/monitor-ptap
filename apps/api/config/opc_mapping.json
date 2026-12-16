@@ -3412,14 +3412,15 @@
           "index": 16,
           "domainKey": "valve1Position",
           "label": "Válvula de salida",
-          "_nota": "Apertura (realimentación) de la válvula de SALIDA proporcional, 0-100 %, solo lectura. Su mando es la CONSIGNA valve1 (Fase 4, INT_OUT_CABUYO[1], 0-100 %): esta apertura es su read-back (±2 %, provisional). Umbral de 'abierta' entregado como \"0.99\" sin unidad clara: pendiente de aclarar.",
+          "_nota": "Apertura (realimentación) de la válvula de SALIDA proporcional, 0-100 %, solo lectura. Su mando es la CONSIGNA valve1 (Fase 4, INT_OUT_CABUYO[1], 0-100 %): esta apertura es su read-back (±2 %, provisional). Umbral de 'abierta' entregado como \"0.99\" sin unidad clara: pendiente de aclarar. stateTrusted: false desde el 2026-12-16 (UaExpert): REAL_IN_CABUYO[16] = 0 con caudal de salida [0] = 1.4-1.8 l/s, el PLC no envía la apertura real; la app usa el caudal de salida como referencia. INT_OUT_CABUYO[1] = 0 (última escritura 2026-12-13 01:25) mientras la HMI muestra consigna 100 % y sale agua: el PLC no aplica la consigna de Aquora. Quitar stateTrusted cuando el PLC publique la apertura real.",
           "unit": "%",
           "min": 0,
           "max": 100,
           "flowDomainKey": "outletFlow1",
           "mappingStatus": "mapped",
           "confidence": "confirmed",
-          "writable": false
+          "writable": false,
+          "stateTrusted": false
         }
       ]
     },

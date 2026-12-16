@@ -1,4 +1,5 @@
 import type { PlantSnapshotDto, SignalDto, ValveCommandResult } from './api';
+import { formatLps } from './units';
 
 /**
  * Electroválvulas REALES derivadas del snapshot de dominio (PLC → mapping → snapshot.signals).
@@ -24,6 +25,7 @@ import type { PlantSnapshotDto, SignalDto, ValveCommandResult } from './api';
  * Su estado sale de la APERTURA (`POSITION_CLOSED_THRESHOLD_PCT`), que es el dato físico más directo y
  * por eso manda sobre los otros dos: posición > palabra de estado > caudal. El caudal la corrobora
  * igual que en las on/off, y si discrepan también se marca `disagreement`.
+ * Con `stateTrusted: false` en la apertura, esta se ignora y el estado sale del caudal.
  */
 
 /** Umbral de caudal por debajo del cual se considera la válvula cerrada (método 2). */
@@ -57,6 +59,8 @@ export interface ValveView {
   kind: ValveKind;
   /** % de apertura reportado (solo proporcionales; null si no hay dato usable). */
   positionPct: number | null;
+  /** El mapping declara que la apertura no es fiable (`stateTrusted: false`): el PLC no la envía. */
+  positionUntrusted?: boolean;
   /** Veredicto final: apertura si es proporcional y hay dato; si no, método 1; si no, método 2. */
   state: ValveState;
   /** De dónde salió el veredicto. */
@@ -251,7 +255,8 @@ export function valvesFromSnapshot(snapshot: PlantSnapshotDto | undefined): Valv
     const fault = physicalFeedback && rawState !== null &&
       (rawState & stateSig!.stateEncoding!.bits!.fault) !== 0;
     const byState = stateFromWord(rawState, stateSig?.stateEncoding, stateSig?.stateTrusted);
-    const positionPct = numeric(posSig);
+    const positionUntrusted = posSig?.stateTrusted === false;
+    const positionPct = positionUntrusted ? null : numeric(posSig);
     const byPosition = stateFromPosition(positionPct);
     const byFlow = stateFromFlow(flow.value);
     // Lo que dice el propio equipo: la apertura si la hay; si no, la palabra de estado.
@@ -266,6 +271,7 @@ export function valvesFromSnapshot(snapshot: PlantSnapshotDto | undefined): Valv
       name: cmd?.label ?? posSig?.label ?? `Válvula ${n}`,
       kind,
       positionPct,
+      positionUntrusted,
       state,
       source,
       byState,
@@ -292,10 +298,16 @@ export function valvesFromSnapshot(snapshot: PlantSnapshotDto | undefined): Valv
 
 /** Texto de la apertura, p. ej. «Apertura 47 %». Un decimal por debajo de 10 %: cerca del umbral,
  *  redondear 2,4 a «2 %» junto a un badge «Abierta» parecería una contradicción. */
-export function textoApertura(pct: number | null): string {
-  if (pct === null) return 'Apertura sin dato';
+export function textoApertura(pct: number | null, sinDatoDelPlc = false): string {
+  if (pct === null) return sinDatoDelPlc ? 'Apertura sin dato del PLC' : 'Apertura sin dato';
   const decimales = Math.abs(pct) < 10 ? 1 : 0;
   return `Apertura ${pct.toLocaleString('es-CO', { maximumFractionDigits: decimales })} %`;
+}
+
+/** Referencia cuando el PLC no informa la apertura de la válvula de salida. */
+export function textoCaudalDeSalida(lps: number | null): string {
+  if (lps === null) return 'Caudal sin dato';
+  return stateFromFlow(lps) === 'open' ? `Sale agua: ${formatLps(lps)}` : 'No sale agua';
 }
 
 /** Ancho de la barra de apertura, acotado a [0, 100]: la barra no tiene dónde crecer. El número
@@ -442,6 +454,8 @@ export function interpretCommand(
   valveName: string,
   /** Solo con `setpoint`: el valor pedido y su unidad, para decirlo en el resultado. */
   consigna?: { value: number; unit: string | null },
+  /** La apertura de esta válvula no es fiable: un `confirmed` de la API no prueba que se movió. */
+  sinApertura = false,
 ): CommandVerdict {
   // Espacio NO separable antes de la unidad: «40 %» no se parte en dos líneas.
   const conUnidad = (n: number) =>
@@ -451,6 +465,16 @@ export function interpretCommand(
   const nuevoEstado = verb === 'open' ? 'ABIERTA' : 'CERRADA';
 
   if (verb === 'setpoint') {
+    if (sinApertura && (r.status === 'confirmed' || r.reason === 'SENT_POSITION_PENDING')) {
+      return {
+        ok: true,
+        signalSent: true,
+        tone: 'warning',
+        title: 'Consigna enviada; el PLC no informa la apertura',
+        message: `${valveName}: se envió la consigna de ${cuanto}, pero no se puede saber si la válvula se movió. Compruébelo en sitio.`,
+        technical: `valor escrito: ${r.writtenValue}`,
+      };
+    }
     if (r.status === 'confirmed') {
       return {
         ok: true,

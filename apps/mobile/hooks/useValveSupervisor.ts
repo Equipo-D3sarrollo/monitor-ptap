@@ -143,7 +143,8 @@ export function useValveSupervisor(plantId: string, valves: ValveView[]) {
       try {
         const res = await sendValveCommand(plantId, verb, valve.id, verb === 'setpoint' ? value : undefined);
         const verdict = interpretCommand(res, verb, valve.name,
-          verb === 'setpoint' && value !== undefined ? { value, unit: valve.setpoint?.unit ?? null } : undefined);
+          verb === 'setpoint' && value !== undefined ? { value, unit: valve.setpoint?.unit ?? null } : undefined,
+          valve.positionUntrusted);
         const evidence = presentacionDeValvula(valve);
         const message =
           yaEstaba && evidence.kind !== 'fault' && evidence.kind !== 'unknown'

@@ -19,6 +19,7 @@ import {
   accionDisponible,
   vigilaOperacionManual,
   textoApertura,
+  textoCaudalDeSalida,
   anchoBarraApertura,
   presentacionDeValvula,
   resumenDeValvulas,
@@ -1089,4 +1090,66 @@ test('consigna APAGADA: ValveItem no pinta el botón «Ajustar apertura» ni la 
   // El botón solo sale con la acción `setpoint`, que una consigna apagada nunca devuelve (test de arriba).
   assert.match(src, /accion\.kind === 'setpoint' && onSetpoint &&/);
   assert.match(src, /valve\.setpoint && valve\.commandable &&/, 'la consigna vigente solo se pinta si se puede mandar');
+});
+
+// ── Apertura NO FIABLE (Cabuyo, 2026-12-16): el PLC manda 0 % mientras sale agua ───────────────
+
+/** La válvula de salida de Cabuyo tal como llega: apertura 0 con `stateTrusted: false`. */
+function salidaCabuyo(caudal: number | null) {
+  return valvesFromSnapshot(snap({
+    valve1: sig(40, { unit: '%', label: 'Válvula de salida', flowDomainKey: 'outletFlow1', commands: ['setpoint'], setpoint: CONSIGNA_0_100 }),
+    valve1Position: apertura(0, { stateTrusted: false }),
+    outletFlow1: sig(caudal, { unit: 'l/s' }),
+  }))[0];
+}
+
+test('apertura no fiable: ni «Cerrada» ni «0 %»; el caudal de salida es la referencia', () => {
+  const casos: [number | null, string, string][] = [
+    [1.6, 'Con flujo', 'Sale agua: 1,60 L/s'],
+    [0.1, 'Sin flujo', 'No sale agua'],
+    [null, 'Sin confirmar', 'Caudal sin dato'],
+  ];
+  for (const [caudal, etiqueta, texto] of casos) {
+    const v = salidaCabuyo(caudal);
+    assert.equal(v.kind, 'proportional');
+    assert.equal(v.positionPct, null);
+    assert.equal(textoApertura(v.positionPct, v.positionUntrusted), 'Apertura sin dato del PLC');
+    assert.equal(presentacionDeValvula(v).label, etiqueta);
+    assert.equal(presentacionDeValvula(v).physicalState, 'unknown', 'el caudal no afirma una posición');
+    assert.equal(textoCaudalDeSalida(v.flowValue), texto);
+    assert.equal(v.disagreement, false);
+    assert.equal(resumenDeValvulas([v]).closedCount, 0);
+  }
+});
+
+test('apertura no fiable: la consigna se puede mandar igual que antes', () => {
+  for (const caudal of [1.6, 0, null]) {
+    const v = salidaCabuyo(caudal);
+    assert.equal(v.setpointPct, 40);
+    assert.deepEqual(accionDisponible(v, false), { kind: 'setpoint', ...CONSIGNA_0_100 });
+    assert.equal(motivo(accionDisponible(v, true)), 'frozen');
+  }
+});
+
+test('apertura no fiable: un «confirmed» o «sent» de la API se pinta en ámbar; los fallos no cambian', () => {
+  const pedir = (r: Parameters<typeof res>[0], sinApertura: boolean) =>
+    interpretCommand(res(r), 'setpoint', 'Válvula de salida', { value: 1, unit: '%' }, sinApertura);
+  const confirmada = { status: 'confirmed', writtenValue: 1, confirmedValue: 0 } as const;
+  for (const r of [confirmada, { http: 202, status: 'sent', reason: 'SENT_POSITION_PENDING', writtenValue: 1 } as const]) {
+    const v = pedir(r, true);
+    assert.equal(v.tone, 'warning');
+    assert.equal(v.title, 'Consigna enviada; el PLC no informa la apertura');
+    assert.match(v.message, /consigna de 1\s%/);
+  }
+  assert.equal(pedir(confirmada, false).tone, 'success', 'con apertura fiable sigue en verde');
+  const rechazo = { http: 400, status: 'rejected', reason: 'VALUE_OUT_OF_RANGE', writtenValue: null } as const;
+  assert.deepEqual(pedir(rechazo, true), pedir(rechazo, false));
+});
+
+test('apertura no fiable: la fila se repinta al cambiar el caudal, y solo en ese caso', () => {
+  const fila = (v: ReturnType<typeof salidaCabuyo>) => ({ valve: { ...v, effectiveState: v.state, manualOverride: false } });
+  assert.equal(sameValveItem(fila(salidaCabuyo(1.4)), fila(salidaCabuyo(1.8))), false);
+  assert.equal(sameValveItem(fila(salidaCabuyo(1.4)), fila(salidaCabuyo(1.4))), true);
+  const [fiable] = valvesFromSnapshot(snap({ valve1Position: apertura(30), outletFlow1: sig(5) }));
+  assert.equal(sameValveItem(fila(fiable), fila({ ...fiable, flowValue: 6 })), true);
 });

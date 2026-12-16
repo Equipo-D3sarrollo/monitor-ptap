@@ -117,7 +117,7 @@ export function ValveConfirmDialog({
               <View style={styles.detalleFila}>
                 <Text style={styles.detalleLabel}>Apertura actual</Text>
                 <Text style={styles.detalleValor}>
-                  {consigna?.desde == null ? 'sin dato' : `${consigna.desde.toLocaleString('es-CO', { maximumFractionDigits: 1 })}${unidad}`}
+                  {consigna?.desde == null ? (conLecturaDeEstado ? 'sin dato' : 'sin dato del PLC') : `${consigna.desde.toLocaleString('es-CO', { maximumFractionDigits: 1 })}${unidad}`}
                 </Text>
               </View>
             )}

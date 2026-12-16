@@ -99,6 +99,9 @@ export function sameValveItem(a: ValveItemProps, b: ValveItemProps): boolean {
     // número y la barra se quedarían congelados en la primera lectura.
     x.kind === y.kind &&
     x.positionPct === y.positionPct &&
+    x.positionUntrusted === y.positionUntrusted &&
+    // Sin apertura fiable la fila pinta el caudal, que se mueve sin que cambie el estado.
+    (!x.positionUntrusted || x.flowValue === y.flowValue) &&
     // Consigna (Fase 4): se pinta el valor escrito y decide el botón «Ajustar apertura».
     x.setpointPct === y.setpointPct &&
     x.setpoint?.min === y.setpoint?.min &&

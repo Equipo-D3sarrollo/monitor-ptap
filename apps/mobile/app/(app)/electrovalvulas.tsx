@@ -298,8 +298,8 @@ export default function ElectrovalvulasScreen() {
               : undefined
           }
           busy={pendiente !== null && busy === pendiente.valve.id}
-          // Una consigna se confirma con la apertura medida, que es lectura del propio equipo.
-          conLecturaDeEstado={pendiente?.verb === 'setpoint' ? true : conLecturaDeEstado}
+          // Una consigna se confirma con la apertura medida, si el PLC la informa de verdad.
+          conLecturaDeEstado={pendiente?.verb === 'setpoint' ? !pendiente.valve.positionUntrusted : conLecturaDeEstado}
           onConfirm={() => void onConfirmar()}
           onCancel={() => setPendiente(null)}
         />
@@ -312,6 +312,7 @@ export default function ElectrovalvulasScreen() {
             plantName={plantName}
             // La apertura en vivo, no la del momento de abrir el diálogo.
             positionPct={valves.find((v) => v.id === eligiendo.id)?.positionPct ?? eligiendo.positionPct}
+            positionUntrusted={eligiendo.positionUntrusted}
             setpointPct={eligiendo.setpointPct}
             limites={eligiendo.setpoint ?? { min: 0, max: 100, unit: '%' }}
             onCancel={() => setEligiendo(null)}

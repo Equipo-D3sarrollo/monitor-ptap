@@ -173,7 +173,7 @@
         "write": { "$ref": "#/$defs/writeSpec" },
         "stateTrusted": {
           "type": "boolean",
-          "description": "Solo en palabras de ESTADO de válvula. false = el registro se sigue leyendo y mostrando como DIAGNÓSTICO, pero no se usa para decidir si la válvula está abierta. La Sirena está así desde el 2026-08-15: su INT_IN[0] pasó de 16384 a 17408 mientras entraban 23,33 l/s y ninguna convención conocida lo explica. Se conserva mapeado A PROPÓSITO en vez de borrarlo: es lo que permite que ValveStateObserver acumule evidencia y algún día se pueda decodificar. Borrarlo dejaba al sistema ciego justo donde falta conocimiento."
+          "description": "Solo en palabras de ESTADO de válvula y en la APERTURA de una proporcional (valve<N>Position). false = el registro se sigue leyendo y mostrando como DIAGNÓSTICO, pero no se usa para decidir si la válvula está abierta. La Sirena está así desde el 2026-08-15: su INT_IN[0] pasó de 16384 a 17408 mientras entraban 23,33 l/s y ninguna convención conocida lo explica. Se conserva mapeado A PROPÓSITO en vez de borrarlo: es lo que permite que ValveStateObserver acumule evidencia y algún día se pueda decodificar. Borrarlo dejaba al sistema ciego justo donde falta conocimiento."
         },
         "flowDomainKey": {
           "type": "string",

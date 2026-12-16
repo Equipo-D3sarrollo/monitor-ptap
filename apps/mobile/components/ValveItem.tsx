@@ -5,6 +5,7 @@ import {
   accionDisponible,
   anchoBarraApertura,
   textoApertura,
+  textoCaudalDeSalida,
   presentacionDeValvula,
 } from '../services/valves';
 import type { SupervisedValve } from '../hooks/useValveSupervisor';
@@ -89,26 +90,30 @@ function ValveItemBase({ valve, onToggle, onSetpoint, frozen = false, busy = fal
         </View>
         {valve.kind === 'proportional' && (
           <View style={styles.apertura}>
-            <Text style={styles.aperturaTexto}>{textoApertura(valve.positionPct)}</Text>
-            <View
-              style={styles.barOuter}
-              accessibilityRole="progressbar"
-              accessibilityLabel={`Apertura de ${valve.name}`}
-              accessibilityValue={
-                valve.positionPct === null
-                  ? { text: 'sin dato' }
-                  : { min: 0, max: 100, now: Math.round(anchoBarraApertura(valve.positionPct)) }
-              }
-            >
-              {valve.positionPct !== null && (
-                <View
-                  style={[
-                    styles.barFill,
-                    { width: `${anchoBarraApertura(valve.positionPct)}%`, backgroundColor: color },
-                  ]}
-                />
-              )}
-            </View>
+            <Text style={styles.aperturaTexto}>{textoApertura(valve.positionPct, valve.positionUntrusted)}</Text>
+            {valve.positionUntrusted ? (
+              <Text style={styles.aperturaTexto}>{textoCaudalDeSalida(valve.flowValue)}</Text>
+            ) : (
+              <View
+                style={styles.barOuter}
+                accessibilityRole="progressbar"
+                accessibilityLabel={`Apertura de ${valve.name}`}
+                accessibilityValue={
+                  valve.positionPct === null
+                    ? { text: 'sin dato' }
+                    : { min: 0, max: 100, now: Math.round(anchoBarraApertura(valve.positionPct)) }
+                }
+              >
+                {valve.positionPct !== null && (
+                  <View
+                    style={[
+                      styles.barFill,
+                      { width: `${anchoBarraApertura(valve.positionPct)}%`, backgroundColor: color },
+                    ]}
+                  />
+                )}
+              </View>
+            )}
             {/* La consigna vigente solo se pinta si se puede mandar: apagada no significa nada. */}
             {valve.setpoint && valve.commandable && (
               <Text style={styles.aperturaTexto}>

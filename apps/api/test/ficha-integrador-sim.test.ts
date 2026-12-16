@@ -126,6 +126,7 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
   for (const [domainKey, index] of [['inletFlow1', 7], ['outletFlow1', 0], ['inletPressure1', 12], ['valve1Position', 16]] as const) {
     assert.equal(cabuyoSnapshot.signals[domainKey].value, cabuyoRaw.values[index], `${domainKey}: conserva el valor del índice entregado`);
   }
+  assert.equal(cabuyoSnapshot.signals.valve1Position.stateTrusted, false, 'la app recibe que esa apertura no es fiable');
 
   // Tanque confirmado por el operario (2026-12-16): el escenario publica lo leído en campo en [5] y [6].
   for (const [domainKey, value, unit, opMin, opMax] of [['tank1Level', 1.122, 'm', 0.65, 2.62], ['tank1Volume', 11.559, 'm³', undefined, undefined]] as const) {

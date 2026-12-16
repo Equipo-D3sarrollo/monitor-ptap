@@ -234,7 +234,8 @@ export interface SignalDto {
    */
   flowDomainKey?: string;
   /**
-   * Solo en palabras de ESTADO de válvula: ¿se puede derivar el estado de este registro?
+   * Solo en palabras de ESTADO de válvula y en la APERTURA de una proporcional (`valve<N>Position`):
+   * ¿se puede derivar el estado de este registro?
    *
    * `false` = el registro se sigue leyendo y mostrando como DIAGNÓSTICO, pero no se usa para
    * decidir si la válvula está abierta. La Sirena está así desde el 2026-08-15: su `INT_IN[0]`
