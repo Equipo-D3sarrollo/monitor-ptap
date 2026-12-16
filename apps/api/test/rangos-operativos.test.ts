@@ -35,6 +35,8 @@ test('rangos operativos de los operadores, tal cual los entregaron', () => {
     ['cascajal', 'outletFlow1', 2, 5],
     // La que mira la válvula de salida (valve1.flowDomainKey): solo cambian sus límites operativos.
     ['cascajal', 'outletFlow2', 0.98, 3.5],
+    // Entregados por el encargado de Cabuyo el 2026-12-16.
+    ['cabuyo', 'tank1Level', 0.65, 2.62],
   ];
   for (const [plantId, key, opMin, opMax] of esperado) {
     assert.deepEqual(rango(senal(plantId, key)), { opMin, opMax }, `${plantId}/${key}`);

@@ -3368,10 +3368,12 @@
           "index": 5,
           "domainKey": "tank1Level",
           "label": "Nivel tanque 1",
-          "_nota": "FUENTE: confirmado por el operario de Cabuyo el 2026-12-16: REAL_IN_CABUYO[5] = altura/nivel del tanque (m). Lecturas en UaExpert: 2026-12-15, [5] = 1.122 y [6] = 11.559; 2026-12-16, [5] = 1.332 y [6] = 13.72 (razón ≈ 10.3 m² los dos días). opMin/opMax PENDIENTES: los entrega Operación.",
+          "_nota": "FUENTE: confirmado por el operario de Cabuyo el 2026-12-16: REAL_IN_CABUYO[5] = altura/nivel del tanque (m). Lecturas en UaExpert: 2026-12-15, [5] = 1.122 y [6] = 11.559; 2026-12-16, [5] = 1.332 y [6] = 13.72 (razón ≈ 10.3 m² los dos días). opMin 0.65 (tanque bajo) y opMax 2.62 (altura del tanque lleno): entregados por Mateo, encargado de Cabuyo, el 2026-12-16.",
           "unit": "m",
           "min": 0,
           "max": 5,
+          "opMin": 0.65,
+          "opMax": 2.62,
           "mappingStatus": "mapped",
           "confidence": "confirmed",
           "writable": false

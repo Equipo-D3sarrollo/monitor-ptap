@@ -128,10 +128,10 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
   }
 
   // Tanque confirmado por el operario (2026-12-16): el escenario publica lo leído en campo en [5] y [6].
-  for (const [domainKey, value, unit] of [['tank1Level', 1.122, 'm'], ['tank1Volume', 11.559, 'm³']] as const) {
+  for (const [domainKey, value, unit, opMin, opMax] of [['tank1Level', 1.122, 'm', 0.65, 2.62], ['tank1Volume', 11.559, 'm³', undefined, undefined]] as const) {
     const signal = cabuyoSnapshot.signals[domainKey];
     assert.deepEqual([signal.value, signal.unit, signal.confidence], [value, unit, 'confirmed'], domainKey);
-    assert.deepEqual([signal.opMin, signal.opMax], [undefined, undefined], `${domainKey}: rango operativo pendiente`);
+    assert.deepEqual([signal.opMin, signal.opMax], [opMin, opMax], `${domainKey}: rango operativo`);
   }
 
   const report = adapter.getSimulationReport();

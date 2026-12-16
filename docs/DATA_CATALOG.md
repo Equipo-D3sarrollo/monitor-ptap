@@ -294,7 +294,7 @@ Fuente: `REAL_IN_CABUYO` (Float[30], nsUri `AQUATECH4`, `g=95602685-4CD8-F2A1-45
 | 0 | `outletFlow1` | Caudal de salida | l/s | 0 a 1000 | — | confirmed |
 | 1 | `valve1` | Válvula de salida | % | 0 a 100 | — | confirmed |
 | 1 | `valve2State` | Estado válvula de entrada | — | — | — | confirmed |
-| 5 | `tank1Level` | Nivel tanque 1 | m | 0 a 5 | — | confirmed |
+| 5 | `tank1Level` | Nivel tanque 1 | m | 0 a 5 | 0.65 a 2.62 | confirmed |
 | 6 | `tank1Volume` | Volumen tanque 1 | m³ | 0 a 10000 | — | confirmed |
 | 7 | `inletFlow1` | Caudal de entrada | l/s | 0 a 1000 | — | confirmed |
 | 12 | `inletPressure1` | Presión de entrada | psi | -15 a 232 | — | confirmed |
