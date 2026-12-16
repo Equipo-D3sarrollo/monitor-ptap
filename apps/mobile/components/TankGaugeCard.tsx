@@ -5,6 +5,7 @@ import { TankWave } from './TankWave';
 import { tankAutonomyText } from '../services/tank-autonomy';
 import type { TankView } from '../services/tanks';
 import { isAutonomyLow, tankFill, tankState } from '../services/card-look';
+import { formatM3 } from '../services/units';
 import { useStateFlash } from '../hooks/useStateFlash';
 import { Fonts } from '../constants/fonts';
 import { estilosConTema, sombraTarjeta, useTheme } from '../context/ThemeContext';
@@ -207,7 +208,7 @@ function TankGaugeCardBase({ tank, frozen = false, still = false, plantId }: Pro
         )}
         <InfoRow
           label="Volumen"
-          value={tank.volumeM3 !== null ? `${tank.volumeM3.toFixed(1)} m³` : 'Sin dato'}
+          value={tank.volumeM3 !== null ? formatM3(tank.volumeM3) : 'Sin dato'}
         />
         {autonomia && (
           // Amarillo solo cuando el backend también avisaría (isAutonomyLow); con icono y texto.

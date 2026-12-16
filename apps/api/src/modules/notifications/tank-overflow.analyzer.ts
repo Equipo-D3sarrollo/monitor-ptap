@@ -102,6 +102,10 @@ function inletFlow(signals: Record<string, SignalDto>): number | null {
   return null;
 }
 
+/** Formato es-CO (coma decimal), igual que la tarjeta del tanque. */
+const fmt = (n: number, d = 2): string =>
+  n.toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
+
 /**
  * Distancia en cm, sin redondear a cero.
  *
@@ -128,10 +132,10 @@ function contextoDe(
 ): string {
   const volumen = numeric(snapshot.signals[`tank${tankN}Volume`]);
   return [
-    `nivel ${levelM.toFixed(2)} m`,
-    maxM !== null && maxM > 0 ? `máximo configurado ${maxM.toFixed(2)} m` : 'sin máximo declarado',
-    volumen !== null ? `volumen ${volumen.toFixed(1)} m³` : null,
-    caudal !== null ? `caudal de entrada ${caudal.toFixed(1)} l/s` : 'sin caudal de entrada mapeado',
+    `nivel ${fmt(levelM)} m`,
+    maxM !== null && maxM > 0 ? `máximo configurado ${fmt(maxM)} m` : 'sin máximo declarado',
+    volumen !== null ? `volumen ${fmt(volumen)} m³` : null,
+    caudal !== null ? `caudal de entrada ${fmt(caudal)} l/s` : 'sin caudal de entrada mapeado',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -218,7 +222,7 @@ export function analyzeTanks(
         // los ~40 caracteres que Android muestra de un título.
         title: `${signal.label ?? `Tanque ${tankN}`}: por debajo del mínimo de servicio`,
         message:
-          `El nivel (${levelM.toFixed(2)} m) bajó del mínimo de servicio (${minM.toFixed(2)} m). ` +
+          `El nivel (${fmt(levelM)} m) bajó del mínimo de servicio (${fmt(minM)} m). ` +
           'Por debajo de ese nivel la planta no consigue llevar agua a las casas. ' +
           `${situacion} Datos: ${contextoDe(snapshot, tankN, levelM, maxM, caudal)}.`,
         action: sinEntrada
@@ -254,12 +258,12 @@ export function analyzeTanks(
       porque =
         `El nivel está ${cm(levelM - maxM)} por encima del máximo configurado. Un tanque que rebosa ` +
         'no puede subir tanto sobre su rebosadero: el agua sobrante se va sola.';
-      recomendacion = `Lo más probable es que el máximo esté mal medido. Los datos respaldan al menos ${suggestedMaxM.toFixed(2)} m.`;
+      recomendacion = `Lo más probable es que el máximo esté mal medido. Los datos respaldan al menos ${fmt(suggestedMaxM)} m.`;
       accion = null;
     } else if (trendM !== null && trendM > CAMBIO_SIGNIFICATIVO_M) {
       verdict = 'maximo_mal';
       porque = `El nivel SIGUE SUBIENDO (+${cm(trendM)} desde la última revisión) estando ya por encima del máximo.`;
-      recomendacion = `Si estuviera rebosando no podría seguir subiendo. Revisar el máximo: los datos respaldan al menos ${suggestedMaxM.toFixed(2)} m.`;
+      recomendacion = `Si estuviera rebosando no podría seguir subiendo. Revisar el máximo: los datos respaldan al menos ${fmt(suggestedMaxM)} m.`;
       accion = null;
     } else if (
       trendM !== null &&
@@ -269,7 +273,7 @@ export function analyzeTanks(
     ) {
       verdict = 'rebosando';
       porque =
-        `Entran ${caudal.toFixed(1)} l/s y el nivel NO sube (${cm(Math.abs(trendM))} de cambio). ` +
+        `Entran ${fmt(caudal)} l/s y el nivel NO sube (${cm(Math.abs(trendM))} de cambio). ` +
         'Si entra agua y el nivel se mantiene, el agua se está yendo por el rebosadero.';
       recomendacion = 'Revisar la planta: se está perdiendo agua tratada.';
       accion = 'Cierra la entrada al tanque o aumenta la salida: mientras tanto se pierde agua ya tratada por el rebosadero.';
@@ -279,11 +283,11 @@ export function analyzeTanks(
         `El nivel está ${cm(levelM - maxM)} por encima del máximo` +
         (trendM === null ? ', y aún no hay historial suficiente para saber si sube o se mantiene.' : ` y ${trendM < 0 ? 'está bajando' : 'se mantiene'}.`) +
         (caudal === null ? ' Esta planta no tiene caudal de entrada mapeado, así que no se puede confirmar un rebose.' : '');
-      recomendacion = `Vigilar. Si se repite sin llegar a derramar, el máximo configurado (${maxM.toFixed(2)} m) está corto.`;
+      recomendacion = `Vigilar. Si se repite sin llegar a derramar, el máximo configurado (${fmt(maxM)} m) está corto.`;
       accion = null;
     }
 
-    const pctTxt = `${(100 + excessPct).toFixed(1)} %`;
+    const pctTxt = `${fmt(100 + excessPct, 1)} %`;
     const contexto = contextoDe(snapshot, tankN, levelM, maxM, caudal);
 
     out.push({

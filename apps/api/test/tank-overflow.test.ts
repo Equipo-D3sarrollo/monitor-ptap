@@ -87,7 +87,7 @@ test('tanque: apenas por encima, ESTANCADO y con caudal entrando → se está RE
   const r = analyzeTanks(tanque(2.82, 15), 'Carbonero', historiaCon(2.82), new Map());
   assert.equal(r[0].verdict, 'rebosando');
   assert.match(r[0].message, /se está perdiendo agua tratada/);
-  assert.match(r[0].message, /15\.0 l\/s/);
+  assert.match(r[0].message, /15,00 l\/s/);
 });
 
 test('tanque: estancado pero SIN caudal entrando → no se afirma un rebose', () => {
@@ -114,10 +114,10 @@ test('tanque: sin máximo declarado NO se inventa un veredicto (caso Campoalegre
 
 test('tanque: el aviso lleva el contexto que pidió el cliente (nivel, máximo, volumen y caudal)', () => {
   const r = analyzeTanks(tanque(2.96, 12.3, 148.5), 'Carbonero', historiaCon(2.96), new Map());
-  assert.match(r[0].message, /nivel 2\.96 m/);
-  assert.match(r[0].message, /máximo configurado 2\.80 m/);
-  assert.match(r[0].message, /volumen 148\.5 m³/);
-  assert.match(r[0].message, /caudal de entrada 12\.3 l\/s/);
+  assert.match(r[0].message, /nivel 2,96 m/);
+  assert.match(r[0].message, /máximo configurado 2,80 m/);
+  assert.match(r[0].message, /volumen 148,50 m³/);
+  assert.match(r[0].message, /caudal de entrada 12,30 l\/s/);
 });
 
 test('tanque: el máximo propuesto usa el nivel más alto YA observado, no el actual', () => {

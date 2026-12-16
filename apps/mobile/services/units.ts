@@ -13,7 +13,15 @@ export function formatUnit(unit: string | null | undefined): string {
   return unit.trim().replace(/^l(?=\/)/, 'L');
 }
 
-/** Caudal en litros por segundo con un decimal, para los textos de autonomía. */
+const dosDecimales = (n: number): string =>
+  n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Volumen de un tanque en m³, con 2 decimales y coma, igual que el nivel. */
+export function formatM3(m3: number): string {
+  return `${dosDecimales(m3)} m³`;
+}
+
+/** Caudal en litros por segundo con 2 decimales y coma, para los textos de autonomía. */
 export function formatLps(lps: number): string {
-  return `${lps.toFixed(1)} ${formatUnit('l/s')}`;
+  return `${dosDecimales(lps)} ${formatUnit('l/s')}`;
 }
