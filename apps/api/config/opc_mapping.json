@@ -3368,7 +3368,7 @@
           "index": 5,
           "domainKey": "tank1Level",
           "label": "Nivel tanque 1",
-          "_nota": "FUENTE: confirmado por el operario de Cabuyo el 2026-12-16: REAL_IN_CABUYO[5] = altura/nivel del tanque (m). Lecturas en UaExpert: 2026-12-15, [5] = 1.122 y [6] = 11.559; 2026-12-16, [5] = 1.332 y [6] = 13.72 (razón ≈ 10.3 m² los dos días). opMin 0.1 y opMax 2.62 (altura del tanque lleno): rango operativo real entregado por Mateo, encargado de Cabuyo, el 2026-12-16 (corrige el opMin 0.65 del mismo día). opWarnLevels: alarmas de Mateo, 1.31 (medio tanque) y 0.87 en amarillo, y 0.65 = tanque bajo, crítica.",
+          "_nota": "FUENTE: confirmado por el operario de Cabuyo el 2026-12-16: REAL_IN_CABUYO[5] = altura/nivel del tanque (m). Lecturas en UaExpert: 2026-12-15, [5] = 1.122 y [6] = 11.559; 2026-12-16, [5] = 1.332 y [6] = 13.72 (razón ≈ 10.3 m² los dos días). opMin 0.1 y opMax 2.62 (altura del tanque lleno): rango operativo real entregado por Mateo, encargado de Cabuyo, el 2026-12-16 (corrige el opMin 0.65 del mismo día). opWarnLevels: alarmas de Mateo, 1.31 (medio tanque) y 0.87 en amarillo, 0.65 = tanque bajo (amarilla) y 0.25 = estado crítico (crítica); corrección de Mateo del 2026-12-17: 0.65 no es crítico.",
           "unit": "m",
           "min": 0,
           "max": 5,
@@ -3379,8 +3379,13 @@
             0.87,
             {
               "level": 0.65,
-              "severity": "critical",
+              "severity": "warning",
               "label": "tanque bajo"
+            },
+            {
+              "level": 0.25,
+              "severity": "critical",
+              "label": "estado crítico"
             }
           ],
           "mappingStatus": "mapped",
