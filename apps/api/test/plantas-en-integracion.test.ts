@@ -189,7 +189,11 @@ test('validate:mapping, loadMapping() y la resolución de namespaces aceptan una
   const cargado = loadMapping(RUTA_MAPPING);
   assert.equal(cargado.plants.length, 14);
   for (const id of PENDIENTES) {
-    assert.deepEqual(cargado.plants.find((p) => p.plantId === id), { plantId: id, displayName: NUEVAS[id], livenessWindowSec: null });
+    const planta = cargado.plants.find((p) => p.plantId === id)!;
+    assert.deepEqual({ ...planta, expectedSignals: undefined }, { plantId: id, displayName: NUEVAS[id], livenessWindowSec: null, expectedSignals: undefined });
+    // Su borrador (tags propuestos, 2026-12-17) solo anuncia las señales previstas, sin buffer ni valor.
+    const previstas = ['valve2', 'valve1', 'valve2State', 'inletFlow1', 'outletFlow1', ...(id === 'leonera' ? ['tank1Level', 'tank1Volume'] : []), 'inletPressure1', 'valve1Position'];
+    assert.deepEqual(planta.expectedSignals?.map((s) => s.domainKey), previstas, `${id}: señales previstas del borrador`);
     assert.equal(cargado.targets.filter((t) => t.plantId === id).length, 0, `${id}: nada que suscribir`);
     assert.equal(cargado.signals.filter((s) => s.plantId === id).length, 0, `${id}: nada que extraer`);
   }

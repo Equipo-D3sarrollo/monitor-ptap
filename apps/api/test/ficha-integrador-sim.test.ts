@@ -8,7 +8,9 @@ import { TankAutonomyStore } from '../src/infrastructure/connectivity/pipeline/t
 import { Logger } from '@nestjs/common';
 import type { OpcUaConfig, ConnectivityConfig } from '../src/infrastructure/connectivity/connectivity.config';
 import { SimulatorBridgeAdapter } from '../src/infrastructure/connectivity/adapters/simulator/simulator-bridge.adapter';
-import { leerEscenario, opcionesDesdeEscenario, resolverRutaEscenario, validarEscenarioContraMapping } from '../src/infrastructure/connectivity/adapters/simulator/sim-scenario';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { derivarMappingDeSimulacion, leerEscenario, opcionesDesdeEscenario, resolverRutaEscenario, validarEscenarioContraMapping } from '../src/infrastructure/connectivity/adapters/simulator/sim-scenario';
 import { loadMapping } from '../src/infrastructure/connectivity/mapping/opc-mapping.loader';
 import type { RawPlantFrame } from '../src/infrastructure/connectivity/ports/connectivity-adapter.port';
 import { CommandMappingResolver } from '../src/modules/commands/command-mapping.resolver';
@@ -23,6 +25,16 @@ const API = join(__dirname, '..');
 const MAPPING_PATH = join(API, 'config', 'opc_mapping.json');
 process.env.OPC_MAPPING_PATH = MAPPING_PATH;
 const MAPPING = loadMapping(MAPPING_PATH);
+
+/** El mapping que simula el escenario `produccion`: el real con los borradores promovidos (como dev:sim). */
+function mappingDelEscenarioProduccion() {
+  const leido = leerEscenario(resolverRutaEscenario('produccion'));
+  const derivado = derivarMappingDeSimulacion(JSON.parse(readFileSync(MAPPING_PATH, 'utf8')), leido.escenario, MAPPING_PATH);
+  const ruta = join(mkdtempSync(join(tmpdir(), 'ptap-ficha-')), 'mapping.json');
+  writeFileSync(ruta, JSON.stringify(derivado));
+  return { ruta, mapping: loadMapping(ruta) };
+}
+const { ruta: MAPPING_SIM_PATH, mapping: MAPPING_SIM } = mappingDelEscenarioProduccion();
 Logger.overrideLogger(false);
 
 function opcuaConfig(): OpcUaConfig {
@@ -75,21 +87,25 @@ async function waitFor(predicate: () => boolean, timeoutMs = 5_000): Promise<boo
   return predicate();
 }
 
-test('scenario produccion emite todos los buffers mapeados y deja sin telemetría las plantas sin integración', async (t) => {
+test('scenario produccion emite todos los buffers mapeados, también los de los borradores promovidos', async (t) => {
   const scenario = leerEscenario(resolverRutaEscenario('produccion'));
   const options = opcionesProduccionPrueba();
   assert.equal(scenario.escenario.name, 'produccion');
   assert.equal(scenario.rutaMapping, MAPPING_PATH);
-  assert.deepEqual(validarEscenarioContraMapping(options, MAPPING), []);
-  assert.equal(MAPPING.plants.length, 14);
+  assert.deepEqual(validarEscenarioContraMapping(options, MAPPING_SIM), []);
+  assert.equal(MAPPING_SIM.plants.length, 14);
 
-  const targetPlants = new Set(MAPPING.targets.map((target) => target.plantId));
+  const targetPlants = new Set(MAPPING_SIM.targets.map((target) => target.plantId));
   const expectedFramePlants = [...targetPlants].sort();
-  const pendingPlants = MAPPING.plants.filter((plant) => !targetPlants.has(plant.plantId)).map((plant) => plant.plantId).sort();
-  assert.deepEqual(pendingPlants, ['gloria', 'leonera', 'luisa']);
+  const pendingPlants = MAPPING_SIM.plants.filter((plant) => !targetPlants.has(plant.plantId)).map((plant) => plant.plantId).sort();
+  assert.deepEqual(pendingPlants, [], 'el escenario promueve los borradores de las tres en integración');
+  for (const id of ['luisa', 'leonera', 'gloria']) assert.ok(targetPlants.has(id), `${id}: con buffers solo en la simulación`);
   const frames = new Map<string, RawPlantFrame>();
-  const adapter = new SimulatorBridgeAdapter(opcuaConfig(), MAPPING, options);
+  const adapter = new SimulatorBridgeAdapter(opcuaConfig(), MAPPING_SIM, options);
   const cache = new PlantCache();
+  // El pipeline lee su mapping del entorno, como en dev:sim: la copia con los borradores promovidos.
+  process.env.OPC_MAPPING_PATH = MAPPING_SIM_PATH;
+  t.after(() => { process.env.OPC_MAPPING_PATH = MAPPING_PATH; });
   const pipeline = new PlantPipelineService(adapter, operatorConfig, cache, new TankAutonomyStore());
   pipeline.onModuleInit();
   adapter.onFrame((frame) => frames.set(frame.plantId, frame));
@@ -101,15 +117,15 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
   assert.deepEqual([...frames.keys()].sort(), expectedFramePlants);
   for (const plantId of expectedFramePlants) {
     const frame = frames.get(plantId)!;
-    const expected = MAPPING.targets.filter((target) => target.plantId === plantId).map((target) => target.browseName).sort();
+    const expected = MAPPING_SIM.targets.filter((target) => target.plantId === plantId).map((target) => target.browseName).sort();
     assert.deepEqual(frame.buffers.map((buffer) => buffer.browseName).sort(), expected, `${plantId}: buffers de su mapping`);
     assert.ok(frame.buffers.every((buffer) => buffer.quality === 'Good' && buffer.sourceTimestamp), `${plantId}: muestras simuladas completas`);
   }
-  assert.equal(await waitFor(() => MAPPING.plants.every((plant) => cache.get(plant.plantId) !== null)), true,
+  assert.equal(await waitFor(() => MAPPING_SIM.plants.every((plant) => cache.get(plant.plantId) !== null)), true,
     'el pipeline procesa muestras del simulador para el catálogo');
-  for (const plant of MAPPING.plants) {
+  for (const plant of MAPPING_SIM.plants) {
     const snapshot = cache.get(plant.plantId)!;
-    const expectedSignals = MAPPING.signals.filter((signal) => signal.plantId === plant.plantId).map((signal) => signal.domainKey).sort();
+    const expectedSignals = MAPPING_SIM.signals.filter((signal) => signal.plantId === plant.plantId).map((signal) => signal.domainKey).sort();
     assert.deepEqual(Object.keys(snapshot.signals).sort(), expectedSignals, `${plant.plantId}: signals derivadas de su mapping`);
     if (pendingPlants.includes(plant.plantId)) {
       assert.equal(frames.has(plant.plantId), false, `${plant.plantId}: no fabricar frames ni datos`);
@@ -118,6 +134,13 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
       assert.deepEqual(snapshot.signals, {});
     }
   }
+
+  // Borrador promovido: las lecturas de PRUEBA del escenario en los índices de Cabuyo, sin mando.
+  const leonera = cache.get('leonera')!;
+  assert.equal(leonera.integrationPending, undefined);
+  assert.equal(leonera.expectedSignals, undefined, 'conectada en la simulación: señales reales, no previstas');
+  assert.deepEqual([leonera.signals.tank1Level.value, leonera.signals.inletFlow1.value, leonera.signals.outletFlow1.value], [1.4, 2.5, 2.1]);
+  assert.equal(MAPPING_SIM.signals.some((s) => ['luisa', 'leonera', 'gloria'].includes(s.plantId) && s.writable), false, 'sus válvulas siguen sin mando');
 
   const cabuyoRaw = frames.get('cabuyo')!.buffers.find((buffer) => buffer.browseName === 'REAL_IN_CABUYO')!;
   const cabuyoSnapshot = cache.get('cabuyo')!;

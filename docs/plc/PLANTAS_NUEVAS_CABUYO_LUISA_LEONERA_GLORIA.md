@@ -13,6 +13,15 @@
 > Telcobras, 2026-11-09/10; tabla 3.1). Sigue con pendientes marcados en 3.1 (DN/ER/TO, bits ajenos de
 > `INT_OUT_CABUYO[0]`, periodo de las MSG, bit EN RECORRIDO, umbral de apertura). La Luisa, La Leonera
 > y Gloria siguen sin señales.
+>
+> **Actualización (2026-12-17): tags propuestos.** El integrador confirma que La Luisa, La Leonera y
+> Gloria siguen el esquema de Cabuyo, pero aún no están en el PLC maestro. Aquora les propuso nombres
+> de tag (`docs/plc/TAGS_LUISA_LEONERA_GLORIA.md`) y los dejó preparados en el bloque `borrador` de cada
+> planta en `opc_mapping.json`, con los GUID en `null`. El borrador no se suscribe ni da lecturas,
+> avisos ni mando: la planta sigue EN INTEGRACIÓN y la app solo enseña sus tarjetas «Esperando señal
+> del PLC». El día que se publiquen los tags: browse de solo lectura para los GUID (y DN/ER/TO), subir el
+> borrador al nivel de la planta, borrarlo y seguir la sección 6. En local se ven con datos de prueba con
+> `npm run dev:sim -- produccion` (el escenario promueve los borradores en una copia de simulación).
 
 | Campo | Valor |
 |---|---|

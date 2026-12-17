@@ -21,7 +21,8 @@ import { LiveBadge } from '../../components/LiveBadge';
 import { PICKER_PANEL_MIN_WIDTH, PlantPickerPanel } from '../../components/PlantPicker';
 import { TableroHeader, type HeaderKpi } from '../../components/TableroHeader';
 import { hasRangeAnomaly } from '@ptap/shared';
-import { plantStatus, EN_INTEGRACION } from '../../services/plant-status';
+import { plantStatus, EN_INTEGRACION, senalesPrevistas } from '../../services/plant-status';
+import { SenalesPrevistas } from '../../components/SenalesPrevistas';
 import { anomalyBanner } from '../../services/card-look';
 import { AnomalyBanner } from '../../components/AnomalyBanner';
 import { ConnectionBanner } from '../../components/ConnectionBanner';
@@ -97,6 +98,7 @@ export default function TableroScreen() {
   const { width } = useWindowDimensions();
   const tanqueAnchoCompleto = width < 600;
   const singleColumn = width < 600 && !prefs.compact;
+  const previstas = senalesPrevistas(snapshot?.expectedSignals).lecturas;
 
   const tanks = useMemo(() => tanksFromSnapshot(snapshot), [snapshot]);
   const tankGroups = useMemo(() => groupTanks(tanks), [tanks]);
@@ -285,8 +287,14 @@ export default function TableroScreen() {
           // en el mapping. Antes los dos últimos decían "no mapeada" y durante un corte eso
           // desinformaba. La integración va primero: su respuesta de espera también es `pending`, y
           // ahí «sin conexión con la planta» se leería como una caída.
-          <View style={styles.info}>
-            {integrationPending ? (
+          <View style={integrationPending && previstas.length > 0 ? styles.infoPrevistas : styles.info}>
+            {integrationPending && previstas.length > 0 ? (
+              <>
+                <Text style={styles.infoText}>{EN_INTEGRACION.titulo}</Text>
+                <Text style={styles.infoSub}>{EN_INTEGRACION.previstas}</Text>
+                <SenalesPrevistas items={previstas} unaColumna={singleColumn} />
+              </>
+            ) : integrationPending ? (
               <>
                 <Text style={styles.infoText}>{EN_INTEGRACION.titulo}</Text>
                 <Text style={styles.infoSub}>{EN_INTEGRACION.lecturas}</Text>
@@ -489,6 +497,8 @@ const useStyles = estilosConTema((t) => ({
   },
   loadingText: { fontFamily: Fonts.regular, fontSize: 14, color: t.textoSec },
   info: { paddingVertical: 48, alignItems: 'center', gap: 6 },
+  /** En integración con señales previstas: el texto arriba y las tarjetas a todo el ancho. */
+  infoPrevistas: { paddingTop: 16, gap: 6 },
   infoText: { color: t.antTextoSec, fontSize: 14, textAlign: 'center' },
   infoSub: {
     color: t.antTextoSec,

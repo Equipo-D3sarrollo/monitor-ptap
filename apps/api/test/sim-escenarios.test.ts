@@ -21,6 +21,7 @@ import {
   asegurarMappingParaPlcReal,
   configDePlanta,
   configDeValvula,
+  derivarMappingDeSimulacion,
   directoriosDeEscenarios,
   esMappingSoloSimulacion,
   leerEscenario,
@@ -74,8 +75,16 @@ test('escenarios versionados: cargan, su mapping pasa validate:mapping (schema +
     assert.ok(leido.rutaMapping, `${nombre}: declara su mapping`);
     const veredicto = validateMapping(ESQUEMA, loadJson(leido.rutaMapping));
     assert.deepEqual(veredicto.errors, [], `${nombre}: el mapping ${leido.rutaMapping} debe pasar el gate de CI`);
+    // Como dev:sim: si el escenario enciende consignas o promueve borradores, se simula la copia derivada.
+    const derivado = derivarMappingDeSimulacion(loadJson(leido.rutaMapping), leido.escenario, leido.rutaMapping);
+    let ruta = leido.rutaMapping;
+    if (derivado) {
+      assert.deepEqual(validateMapping(ESQUEMA, derivado).errors, [], `${nombre}: la copia derivada también pasa el gate`);
+      ruta = join(mkdtempSync(join(tmpdir(), 'ptap-esc-')), 'mapping.json');
+      writeFileSync(ruta, JSON.stringify(derivado));
+    }
     const opts = opcionesDesdeEscenario(leido);
-    assert.deepEqual(validarEscenarioContraMapping(opts, loadMapping(leido.rutaMapping)), [], `${nombre}: coherente`);
+    assert.deepEqual(validarEscenarioContraMapping(opts, loadMapping(ruta)), [], `${nombre}: coherente`);
   }
 });
 

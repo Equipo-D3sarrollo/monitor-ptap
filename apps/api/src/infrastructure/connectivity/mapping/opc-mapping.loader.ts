@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ExpectedSignalDto } from '@ptap/shared';
 
 /**
  * Carga config/opc_mapping.json y expone lo que el adaptador necesita para
@@ -310,6 +311,12 @@ export interface LoadedPlant {
   displayName: string;
   /** Ventana de liveness específica del sitio (s). null → usar el default de .env. */
   livenessWindowSec: number | null;
+  /**
+   * Solo en una planta EN INTEGRACIÓN (sin buffers) con `borrador`: sus señales previstas, sin buffer
+   * ni índice. El pipeline no las lee nunca; solo viajan en el snapshot para las tarjetas «Esperando
+   * señal del PLC». Vacío en el resto.
+   */
+  expectedSignals?: ExpectedSignalDto[];
 }
 
 export interface LoadedMapping {
@@ -1019,6 +1026,8 @@ export function loadMapping(explicitPath?: string): LoadedMapping {
       plantId?: string;
       displayName?: string;
       livenessWindowSec?: number;
+      /** Señales previstas de una planta en integración. El loader solo lee su nombre y unidad. */
+      borrador?: { signals?: { domainKey?: string; label?: string; unit?: string }[] };
       opcBuffers?: Record<
         string,
         { browseName?: string; node?: { nsUri?: string; identifier?: string }; arrayLength?: number | null; dataType?: string | null }[]
@@ -1124,6 +1133,15 @@ export function loadMapping(explicitPath?: string): LoadedMapping {
   for (const c of bitsCompartidosEntreValvulas(conMando)) {
     if (c.estricta) throw new Error(`opc_mapping.json (${path}): ${c.motivo}. El backend no arranca con este mapping.`);
     console.error(`[opc-mapping] ${c.motivo}`);
+  }
+
+  // El borrador NO se suscribe ni se extrae: solo anuncia, en una planta sin buffers, qué mostrará.
+  for (const [i, plant] of doc.plants.entries()) {
+    if (targets.some((t) => t.plantId === plant.plantId)) continue;
+    const previstas = (plant.borrador?.signals ?? [])
+      .filter((s): s is { domainKey: string; label: string; unit?: string } => typeof s.domainKey === 'string' && typeof s.label === 'string')
+      .map((s) => ({ domainKey: s.domainKey, label: s.label, unit: s.unit ?? null }));
+    if (previstas.length > 0) plants[i].expectedSignals = previstas;
   }
 
   const result: LoadedMapping = {

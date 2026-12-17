@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BridgeStatus, LivenessDto, LivenessState } from '@ptap/shared';
 import Colors from '../constants/colors';
-import { EN_INTEGRACION, formatSince, livenessBadge, plantStatus, plcFaultForBanner, systemHealth } from './plant-status';
+import { EN_INTEGRACION, formatSince, livenessBadge, plantStatus, plcFaultForBanner, senalesPrevistas, systemHealth } from './plant-status';
 
 const live = (state: LivenessDto['state'], lastChangeAt: string | null = null): LivenessDto => ({
   state,
@@ -128,4 +128,15 @@ test('banner: sin integración, la clasificación de siempre (classifyBridge)', 
   for (const puente of ['Connecting', 'Recovering', 'Disconnected', 'Faulted'] as const) {
     assert.equal(plcFaultForBanner(puente), 'route', puente);
   }
+});
+
+test('senalesPrevistas: lecturas al tablero, válvulas a Electroválvulas; estado y apertura no son tarjetas', () => {
+  const p = (domainKey: string, unit: string | null = null) => ({ domainKey, label: domainKey, unit });
+  const { lecturas, valvulas } = senalesPrevistas([
+    p('valve2'), p('valve1', '%'), p('valve2State'), p('inletFlow1', 'l/s'), p('tank1Level', 'm'), p('valve1Position', '%'),
+  ]);
+  assert.deepEqual(lecturas.map((s) => s.domainKey), ['inletFlow1', 'tank1Level']);
+  assert.deepEqual(valvulas.map((s) => s.domainKey), ['valve2', 'valve1']);
+  assert.deepEqual(senalesPrevistas(undefined), { lecturas: [], valvulas: [] }, 'planta conectada: nada previsto');
+  assert.doesNotMatch(EN_INTEGRACION.esperando, /\d/, 'la tarjeta prevista nunca enseña un número');
 });

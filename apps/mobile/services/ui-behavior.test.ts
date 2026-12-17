@@ -995,7 +995,7 @@ function valveScreenRace() {
     },
     '../../services/dashboard-prefs': { useDashboardPrefs: () => ({ compact: false }) },
     '../../services/api': { getAuthGeneration: () => generation },
-    '../../services/plant-status': { EN_INTEGRACION: {} },
+    '../../services/plant-status': { EN_INTEGRACION: {}, senalesPrevistas: () => ({ lecturas: [], valvulas: [] }) },
     '../../context/ThemeContext': { useTheme: () => ({ t: {} }), estilosConTema: () => () => ({}) },
     '../../constants/fonts': { Fonts: {} },
     '../../components/PlantPicker': { PlantPickerLayout: 'PlantPickerLayout', PlantPickerTrigger: 'PlantPickerTrigger' },
@@ -1009,6 +1009,7 @@ function valveScreenRace() {
     'ConnectionBanner',
     'LiveBadge',
     'OfflineNotice',
+    'SenalesPrevistas',
   ]) {
     modules['../../components/' + name] = { [name]: name };
   }

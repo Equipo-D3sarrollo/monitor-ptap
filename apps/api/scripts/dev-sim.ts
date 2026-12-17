@@ -26,7 +26,7 @@ import { join } from 'node:path';
 import { loadMapping, resolverRutaDelMapping } from '../src/infrastructure/connectivity/mapping/opc-mapping.loader';
 import {
   configDePlanta,
-  encenderConsignas,
+  derivarMappingDeSimulacion,
   esMappingSoloSimulacion,
   leerEscenario,
   opcionesDesdeEscenario,
@@ -98,18 +98,22 @@ async function main(): Promise<void> {
   // .env DESPUÉS de fijar lo anterior: dotenv no pisa variables ya definidas.
   await import('../src/config/load-env');
 
-  // Consignas que el escenario enciende SOLO aquí: copia temporal del mapping, el de producción no se toca.
-  const encender = leido.escenario.consignasEncendidas;
-  if (encender) {
-    try {
-      const copia = encenderConsignas(loadJson(resolverRutaDelMapping()), encender);
+  // Consignas que el escenario enciende y borradores que promueve, SOLO aquí: copia temporal del
+  // mapping marcada como de simulación; el de producción no se toca.
+  try {
+    const original = resolverRutaDelMapping();
+    const copia = derivarMappingDeSimulacion(loadJson(original), leido.escenario, original);
+    if (copia) {
       const ruta = join(tmpdir(), `ptap-dev-sim-mapping-${process.pid}.json`);
       writeFileSync(ruta, JSON.stringify(copia, null, 2));
       process.env.OPC_MAPPING_PATH = ruta;
-      console.log(`  consignas ENCENDIDAS en esta simulación: ${encender.join(', ')} (mapping temporal ${ruta})`);
-    } catch (err) {
-      salir(err instanceof Error ? err.message : String(err));
+      const { consignasEncendidas: c, promoverBorradores: b } = leido.escenario;
+      if (c) console.log(`  consignas ENCENDIDAS en esta simulación: ${c.join(', ')}`);
+      if (b) console.log(`  borradores PROMOVIDOS en esta simulación: ${b.join(', ')}`);
+      console.log(`  mapping temporal: ${ruta}`);
     }
+  } catch (err) {
+    salir(err instanceof Error ? err.message : String(err));
   }
 
   // 3) El mismo gate que CI.

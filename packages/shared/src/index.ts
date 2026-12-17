@@ -344,6 +344,19 @@ export interface PlantSnapshotDto {
    * del mapping y no cambia sin reiniciar el backend.
    */
   integrationPending?: true;
+  /**
+   * Solo en una planta EN INTEGRACIÓN con borrador en el mapping (`plants[].borrador`): las señales
+   * que mostrará cuando el integrador la conecte, SIN valor. La app pinta con ellas las tarjetas
+   * «Esperando señal del PLC». Ausente en toda planta conectada.
+   */
+  expectedSignals?: ExpectedSignalDto[];
+}
+
+/** Una señal anunciada por el borrador de una planta en integración: nombre y unidad, nunca un valor. */
+export interface ExpectedSignalDto {
+  domainKey: string;
+  label: string;
+  unit: string | null;
 }
 
 export interface PlantReport {

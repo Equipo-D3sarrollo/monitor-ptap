@@ -1,4 +1,4 @@
-import { classifyBridge, type BridgeStatus, type LivenessDto } from '@ptap/shared';
+import { classifyBridge, type BridgeStatus, type ExpectedSignalDto, type LivenessDto } from '@ptap/shared';
 import Colors from '../constants/colors';
 import type { LivenessState } from './api';
 
@@ -86,7 +86,24 @@ export const EN_INTEGRACION = {
   valvulas: 'Todavía no está conectada al PLC maestro. Sus válvulas aparecerán aquí cuando el integrador la conecte.',
   /** Vista Civil: no ve lecturas, ve si la planta funciona. */
   civil: 'Todavía no está conectada al PLC maestro. Su estado aparecerá aquí cuando el integrador la conecte.',
+  /** Con borrador: se enseñan las señales previstas, sin valor. */
+  previstas: 'Todavía no está conectada al PLC maestro. Estas son las señales que mostrará cuando el integrador la conecte.',
+  /** Texto de cada tarjeta prevista: nunca un número, nunca un 0. */
+  esperando: 'Esperando señal del PLC',
 } as const;
+
+/**
+ * Reparte las señales previstas de una planta en integración (`snapshot.expectedSignals`): las válvulas
+ * (`valveN`) van a Electroválvulas; las lecturas, al tablero. Los auxiliares de una válvula —su estado
+ * (`valveNState`) y su apertura (`valveNPosition`)— no son tarjetas propias: van con su válvula.
+ */
+export function senalesPrevistas(previstas: ExpectedSignalDto[] | undefined): { lecturas: ExpectedSignalDto[]; valvulas: ExpectedSignalDto[] } {
+  const todas = previstas ?? [];
+  return {
+    lecturas: todas.filter((s) => !/^valve\d/.test(s.domainKey)),
+    valvulas: todas.filter((s) => /^valve\d+$/.test(s.domainKey)),
+  };
+}
 
 const LIVENESS: Record<LivenessState, { color: string; label: string }> = {
   live: { color: Colors.success, label: 'EN VIVO' },

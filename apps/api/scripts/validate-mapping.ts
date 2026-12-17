@@ -225,8 +225,43 @@ export function semanticErrors(mapping: unknown): string[] {
         errors.push(`${label}: identifier con índice de namespace embebido ("${ref.identifier}") — usar nsUri`);
       }
     }
+
+    const borrador = (plant as { borrador?: unknown }).borrador;
+    if (borrador && typeof borrador === 'object') errors.push(...erroresDeBorrador(plant as Record<string, unknown>, borrador as Record<string, unknown>, label));
   });
 
+  return errors;
+}
+
+/**
+ * `borrador` de una planta en integración: las MISMAS reglas que una planta (se valida como si lo fuera)
+ * y además lo que lo mantiene inerte. Solo en una planta sin buffers ni señales —si no, dos fuentes de
+ * verdad— y sin mando: nada del borrador puede accionar una válvula ni darse por verificado en campo.
+ */
+function erroresDeBorrador(plant: Record<string, unknown>, b: Record<string, unknown>, label: string): string[] {
+  const errors: string[] = [];
+  const tieneBuffers = Object.keys((plant.opcBuffers as object | undefined) ?? {}).length > 0;
+  const tieneSenales = Array.isArray(plant.signals) && plant.signals.length > 0;
+  if (tieneBuffers || tieneSenales) errors.push(`${label}: borrador en una planta que ya tiene buffers o señales — súbelo o bórralo`);
+
+  const nombre = `${label} (borrador)`;
+  errors.push(...semanticErrors({ plants: [{ plantId: nombre, opcBuffers: b.opcBuffers, connection: b.connection, signals: b.signals }] }));
+
+  const buffers = (b.opcBuffers ?? {}) as Record<string, { browseName?: unknown; arrayLength?: unknown }[]>;
+  const conn = b.connection as { sourceBuffer?: unknown } | undefined;
+  if (typeof conn?.sourceBuffer === 'string' && !(buffers.msgRead ?? []).some((x) => x.browseName === conn.sourceBuffer)) {
+    errors.push(`${nombre}: connection.sourceBuffer "${conn.sourceBuffer}" no existe en opcBuffers.msgRead`);
+  }
+  for (const s of Array.isArray(b.signals) ? (b.signals as Record<string, unknown>[]) : []) {
+    const key = String(s.domainKey);
+    if (s.writable !== false) errors.push(`${nombre}: "${key}" tiene que ir con writable: false`);
+    const rb = (s.write as { readBack?: { stateVerified?: unknown } } | undefined)?.readBack;
+    if (rb && rb.stateVerified !== false) errors.push(`${nombre}: "${key}" tiene que ir con readBack.stateVerified: false`);
+    const buf = (buffers[String(s.buffer)] ?? []).find((x) => x.browseName === s.sourceBuffer) ?? buffers[String(s.buffer)]?.[0];
+    if (buf && typeof buf.arrayLength === 'number' && typeof s.index === 'number' && s.index >= buf.arrayLength) {
+      errors.push(`${nombre}: "${key}" usa el índice ${s.index}, fuera de ${String(buf.browseName)}[${buf.arrayLength}]`);
+    }
+  }
   return errors;
 }
 

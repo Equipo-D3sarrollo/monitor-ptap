@@ -1,5 +1,6 @@
 import type { BridgeStatus } from '../ports/connectivity-adapter.port';
 import type { ExtractedSignal } from './mapping.engine';
+import type { ExpectedSignalDto } from '@ptap/shared';
 import type { LivenessDto, PlantSnapshotDto, SignalDto } from './plant-snapshot.dto';
 import { evaluateQuality } from './quality.evaluator';
 import type { DeadLetterBuffer } from './dead-letter.buffer';
@@ -16,6 +17,8 @@ export interface SnapshotInput {
   deadLetter: DeadLetterBuffer;
   /** La planta no tiene ningún buffer en el mapping (ver `PlantSnapshotDto.integrationPending`). */
   integrationPending?: boolean;
+  /** Señales previstas del borrador de una planta en integración (ver `PlantSnapshotDto.expectedSignals`). */
+  expectedSignals?: ExpectedSignalDto[];
 }
 
 /**
@@ -84,5 +87,7 @@ export function buildSnapshot(input: SnapshotInput): PlantSnapshotDto {
   // Solo cuando es true, por lo mismo que `commandable`: viaja en cada emisión, y en las doce plantas
   // conectadas sería un `false` repetido sin significado. Ausente = planta conectada.
   if (input.integrationPending) snapshot.integrationPending = true;
+  // Solo en integración: una planta conectada enseña sus señales reales, nunca las previstas.
+  if (input.integrationPending && input.expectedSignals?.length) snapshot.expectedSignals = input.expectedSignals;
   return snapshot;
 }

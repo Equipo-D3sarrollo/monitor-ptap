@@ -237,6 +237,7 @@ export class PlantPipelineService implements OnModuleInit, OnModuleDestroy {
       extracted,
       deadLetter: this.deadLetter,
       integrationPending: this.enIntegracion.has(plantId),
+      expectedSignals: plant.expectedSignals,
     });
     // La autonomía la calcula el detector una vez por minuto, con su temporizador estable; aquí
     // solo se adjunta. Recalcularla en cada frame devolvería el baile que el cliente pidió evitar.

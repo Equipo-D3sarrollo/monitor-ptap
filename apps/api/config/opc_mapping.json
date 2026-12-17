@@ -3446,7 +3446,238 @@
         "mappingStatus": "unmapped",
         "confidence": "estimated"
       },
-      "signals": []
+      "signals": [],
+      "borrador": {
+        "_nota": "Tags PROPUESTOS por Aquora el 2026-12-17 (lista para el integrador: docs/plc/TAGS_LUISA_LEONERA_GLORIA.md). identifier null = GUID pendiente. Mientras exista este bloque la planta sigue EN INTEGRACIÓN: no se suscribe ni genera lecturas ni avisos. Al publicar los tags: completar los GUID con un browse de solo lectura, subir opcBuffers/connection/signals al nivel de la planta y borrar el borrador.",
+        "opcBuffers": {
+          "realIn": [
+            {
+              "browseName": "REAL_IN_LUISA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": 30,
+              "dataType": "Float"
+            }
+          ],
+          "intIn": [
+            {
+              "browseName": "INT_IN_LUISA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": 10,
+              "dataType": "Int16"
+            }
+          ],
+          "intOut": [
+            {
+              "browseName": "INT_OUT_LUISA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": 10,
+              "dataType": "Int16"
+            }
+          ],
+          "msgRead": [
+            {
+              "browseName": "MSG_READ_LUISA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": null,
+              "dataType": "MESSAGE"
+            },
+            {
+              "browseName": "MSG_READ_INT_LUISA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": null,
+              "dataType": "MESSAGE"
+            }
+          ],
+          "msgWrite": [
+            {
+              "browseName": "MSG_WRITE_INT_LUISA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": null,
+              "dataType": "MESSAGE"
+            }
+          ]
+        },
+        "connection": {
+          "sourceBuffer": "MSG_READ_LUISA",
+          "done": null,
+          "error": null,
+          "timeout": null,
+          "mappingStatus": "unmapped",
+          "confidence": "estimated"
+        },
+        "signals": [
+          {
+            "buffer": "intOut",
+            "sourceBuffer": "INT_OUT_LUISA",
+            "index": 0,
+            "domainKey": "valve2",
+            "label": "Válvula de entrada",
+            "_nota": "Válvula de ENTRADA on/off como en Cabuyo: abrir bit2 (4), cerrar bit3 (8) en INT_OUT_LUISA[0], orden sostenida, estado en INT_IN_LUISA[1]. writable: false hasta la prueba en campo y la autorización de Operación.",
+            "flowDomainKey": "inletFlow1",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false,
+            "write": {
+              "target": {
+                "channel": "intOut",
+                "sourceBuffer": "INT_OUT_LUISA",
+                "index": 0
+              },
+              "commands": {
+                "open": 4,
+                "close": 8
+              },
+              "mode": "bitmask",
+              "sustained": true,
+              "readBack": {
+                "channel": "intIn",
+                "sourceBuffer": "INT_IN_LUISA",
+                "index": 1,
+                "confirmsWrittenValue": false,
+                "expectedByCommand": {
+                  "open": 1,
+                  "close": 2
+                },
+                "mask": 3,
+                "faultMask": 16,
+                "stateVerified": false
+              },
+              "timeoutMs": 5000,
+              "permission": "control_valves",
+              "_riesgo": "BORRADOR (2026-12-17): tag PROPUESTO por Aquora con el mismo esquema e índices de Cabuyo, que según el integrador siguen estas plantas. Sin publicar en el PLC maestro ni verificar en campo. Válvula de ENTRADA on/off como en Cabuyo: abrir bit2 (4), cerrar bit3 (8) en INT_OUT_LUISA[0], orden sostenida, estado en INT_IN_LUISA[1]. writable: false hasta la prueba en campo y la autorización de Operación."
+            }
+          },
+          {
+            "buffer": "intOut",
+            "sourceBuffer": "INT_OUT_LUISA",
+            "index": 1,
+            "domainKey": "valve1",
+            "label": "Válvula de salida",
+            "_nota": "CONSIGNA de apertura de la válvula de SALIDA proporcional (INT_OUT_LUISA[1], 0-100 %), APAGADA (writable: false) hasta la prueba en campo y la autorización de Operación. Pendiente con el integrador: que el PLC aplique esta consigna (en Cabuyo no la aplica, 2026-12-16).",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "flowDomainKey": "outletFlow1",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false,
+            "write": {
+              "target": {
+                "channel": "intOut",
+                "sourceBuffer": "INT_OUT_LUISA",
+                "index": 1
+              },
+              "commands": {
+                "setpoint": true
+              },
+              "mode": "absolute",
+              "setpoint": {
+                "min": 0,
+                "max": 100,
+                "unit": "%",
+                "tolerance": 2
+              },
+              "readBack": {
+                "channel": "realIn",
+                "sourceBuffer": "REAL_IN_LUISA",
+                "index": 16,
+                "confirmsWrittenValue": false,
+                "stateVerified": false
+              },
+              "timeoutMs": 120000,
+              "permission": "control_valves",
+              "_riesgo": "BORRADOR (2026-12-17): tag PROPUESTO por Aquora con el mismo esquema e índices de Cabuyo, que según el integrador siguen estas plantas. Sin publicar en el PLC maestro ni verificar en campo. CONSIGNA de apertura de la válvula de SALIDA proporcional (INT_OUT_LUISA[1], 0-100 %), APAGADA (writable: false) hasta la prueba en campo y la autorización de Operación. Pendiente con el integrador: que el PLC aplique esta consigna (en Cabuyo no la aplica, 2026-12-16)."
+            }
+          },
+          {
+            "buffer": "intIn",
+            "sourceBuffer": "INT_IN_LUISA",
+            "index": 1,
+            "domainKey": "valve2State",
+            "label": "Estado válvula de entrada",
+            "_nota": "Estado de la válvula de entrada como en Cabuyo: abierta bit0 (1), cerrada bit1 (2), falla bit4 (16). stateTrusted: false hasta que el integrador confirme la codificación en campo.",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false,
+            "stateEncoding": {
+              "bits": {
+                "open": 1,
+                "close": 2,
+                "fault": 16
+              }
+            },
+            "stateTrusted": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 7,
+            "domainKey": "inletFlow1",
+            "label": "Caudal de entrada",
+            "unit": "l/s",
+            "min": 0,
+            "max": 1000,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 0,
+            "domainKey": "outletFlow1",
+            "label": "Caudal de salida",
+            "unit": "l/s",
+            "min": 0,
+            "max": 1000,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 12,
+            "domainKey": "inletPressure1",
+            "label": "Presión de entrada",
+            "unit": "psi",
+            "min": -15,
+            "max": 232,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 16,
+            "domainKey": "valve1Position",
+            "label": "Válvula de salida",
+            "_nota": "Apertura de la válvula de SALIDA, 0-100 %. Pendiente con el integrador: que REAL_IN_LUISA[16] informe la apertura real (en Cabuyo llega en 0, 2026-12-16).",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "flowDomainKey": "outletFlow1",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          }
+        ]
+      }
     },
     {
       "plantId": "leonera",
@@ -3460,7 +3691,264 @@
         "mappingStatus": "unmapped",
         "confidence": "estimated"
       },
-      "signals": []
+      "signals": [],
+      "borrador": {
+        "_nota": "Tags PROPUESTOS por Aquora el 2026-12-17 (lista para el integrador: docs/plc/TAGS_LUISA_LEONERA_GLORIA.md). identifier null = GUID pendiente. Mientras exista este bloque la planta sigue EN INTEGRACIÓN: no se suscribe ni genera lecturas ni avisos. Al publicar los tags: completar los GUID con un browse de solo lectura, subir opcBuffers/connection/signals al nivel de la planta y borrar el borrador.",
+        "opcBuffers": {
+          "realIn": [
+            {
+              "browseName": "REAL_IN_LEONERA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": 30,
+              "dataType": "Float"
+            }
+          ],
+          "intIn": [
+            {
+              "browseName": "INT_IN_LEONERA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": 10,
+              "dataType": "Int16"
+            }
+          ],
+          "intOut": [
+            {
+              "browseName": "INT_OUT_LEONERA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": 10,
+              "dataType": "Int16"
+            }
+          ],
+          "msgRead": [
+            {
+              "browseName": "MSG_READ_LEONERA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": null,
+              "dataType": "MESSAGE"
+            },
+            {
+              "browseName": "MSG_READ_INT_LEONERA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": null,
+              "dataType": "MESSAGE"
+            }
+          ],
+          "msgWrite": [
+            {
+              "browseName": "MSG_WRITE_INT_LEONERA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": null,
+              "dataType": "MESSAGE"
+            }
+          ]
+        },
+        "connection": {
+          "sourceBuffer": "MSG_READ_LEONERA",
+          "done": null,
+          "error": null,
+          "timeout": null,
+          "mappingStatus": "unmapped",
+          "confidence": "estimated"
+        },
+        "signals": [
+          {
+            "buffer": "intOut",
+            "sourceBuffer": "INT_OUT_LEONERA",
+            "index": 0,
+            "domainKey": "valve2",
+            "label": "Válvula de entrada",
+            "_nota": "Válvula de ENTRADA on/off como en Cabuyo: abrir bit2 (4), cerrar bit3 (8) en INT_OUT_LEONERA[0], orden sostenida, estado en INT_IN_LEONERA[1]. writable: false hasta la prueba en campo y la autorización de Operación.",
+            "flowDomainKey": "inletFlow1",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false,
+            "write": {
+              "target": {
+                "channel": "intOut",
+                "sourceBuffer": "INT_OUT_LEONERA",
+                "index": 0
+              },
+              "commands": {
+                "open": 4,
+                "close": 8
+              },
+              "mode": "bitmask",
+              "sustained": true,
+              "readBack": {
+                "channel": "intIn",
+                "sourceBuffer": "INT_IN_LEONERA",
+                "index": 1,
+                "confirmsWrittenValue": false,
+                "expectedByCommand": {
+                  "open": 1,
+                  "close": 2
+                },
+                "mask": 3,
+                "faultMask": 16,
+                "stateVerified": false
+              },
+              "timeoutMs": 5000,
+              "permission": "control_valves",
+              "_riesgo": "BORRADOR (2026-12-17): tag PROPUESTO por Aquora con el mismo esquema e índices de Cabuyo, que según el integrador siguen estas plantas. Sin publicar en el PLC maestro ni verificar en campo. Válvula de ENTRADA on/off como en Cabuyo: abrir bit2 (4), cerrar bit3 (8) en INT_OUT_LEONERA[0], orden sostenida, estado en INT_IN_LEONERA[1]. writable: false hasta la prueba en campo y la autorización de Operación."
+            }
+          },
+          {
+            "buffer": "intOut",
+            "sourceBuffer": "INT_OUT_LEONERA",
+            "index": 1,
+            "domainKey": "valve1",
+            "label": "Válvula de salida",
+            "_nota": "CONSIGNA de apertura de la válvula de SALIDA proporcional (INT_OUT_LEONERA[1], 0-100 %), APAGADA (writable: false) hasta la prueba en campo y la autorización de Operación. Pendiente con el integrador: que el PLC aplique esta consigna (en Cabuyo no la aplica, 2026-12-16).",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "flowDomainKey": "outletFlow1",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false,
+            "write": {
+              "target": {
+                "channel": "intOut",
+                "sourceBuffer": "INT_OUT_LEONERA",
+                "index": 1
+              },
+              "commands": {
+                "setpoint": true
+              },
+              "mode": "absolute",
+              "setpoint": {
+                "min": 0,
+                "max": 100,
+                "unit": "%",
+                "tolerance": 2
+              },
+              "readBack": {
+                "channel": "realIn",
+                "sourceBuffer": "REAL_IN_LEONERA",
+                "index": 16,
+                "confirmsWrittenValue": false,
+                "stateVerified": false
+              },
+              "timeoutMs": 120000,
+              "permission": "control_valves",
+              "_riesgo": "BORRADOR (2026-12-17): tag PROPUESTO por Aquora con el mismo esquema e índices de Cabuyo, que según el integrador siguen estas plantas. Sin publicar en el PLC maestro ni verificar en campo. CONSIGNA de apertura de la válvula de SALIDA proporcional (INT_OUT_LEONERA[1], 0-100 %), APAGADA (writable: false) hasta la prueba en campo y la autorización de Operación. Pendiente con el integrador: que el PLC aplique esta consigna (en Cabuyo no la aplica, 2026-12-16)."
+            }
+          },
+          {
+            "buffer": "intIn",
+            "sourceBuffer": "INT_IN_LEONERA",
+            "index": 1,
+            "domainKey": "valve2State",
+            "label": "Estado válvula de entrada",
+            "_nota": "Estado de la válvula de entrada como en Cabuyo: abierta bit0 (1), cerrada bit1 (2), falla bit4 (16). stateTrusted: false hasta que el integrador confirme la codificación en campo.",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false,
+            "stateEncoding": {
+              "bits": {
+                "open": 1,
+                "close": 2,
+                "fault": 16
+              }
+            },
+            "stateTrusted": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 7,
+            "domainKey": "inletFlow1",
+            "label": "Caudal de entrada",
+            "unit": "l/s",
+            "min": 0,
+            "max": 1000,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 0,
+            "domainKey": "outletFlow1",
+            "label": "Caudal de salida",
+            "unit": "l/s",
+            "min": 0,
+            "max": 1000,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 5,
+            "domainKey": "tank1Level",
+            "label": "Nivel tanque 1",
+            "_nota": "Nivel del tanque (m). Pendientes (ficha, sección 4): altura útil (opMax), nivel mínimo operativo (opMin) y rango del sensor.",
+            "unit": "m",
+            "min": 0,
+            "max": 5,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 6,
+            "domainKey": "tank1Volume",
+            "label": "Volumen tanque 1",
+            "_nota": "Volumen del tanque (m³), si el PLC lo calcula.",
+            "unit": "m³",
+            "min": 0,
+            "max": 10000,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 12,
+            "domainKey": "inletPressure1",
+            "label": "Presión de entrada",
+            "unit": "psi",
+            "min": -15,
+            "max": 232,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 16,
+            "domainKey": "valve1Position",
+            "label": "Válvula de salida",
+            "_nota": "Apertura de la válvula de SALIDA, 0-100 %. Pendiente con el integrador: que REAL_IN_LEONERA[16] informe la apertura real (en Cabuyo llega en 0, 2026-12-16).",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "flowDomainKey": "outletFlow1",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          }
+        ]
+      }
     },
     {
       "plantId": "gloria",
@@ -3474,7 +3962,238 @@
         "mappingStatus": "unmapped",
         "confidence": "estimated"
       },
-      "signals": []
+      "signals": [],
+      "borrador": {
+        "_nota": "Tags PROPUESTOS por Aquora el 2026-12-17 (lista para el integrador: docs/plc/TAGS_LUISA_LEONERA_GLORIA.md). identifier null = GUID pendiente. Mientras exista este bloque la planta sigue EN INTEGRACIÓN: no se suscribe ni genera lecturas ni avisos. Al publicar los tags: completar los GUID con un browse de solo lectura, subir opcBuffers/connection/signals al nivel de la planta y borrar el borrador.",
+        "opcBuffers": {
+          "realIn": [
+            {
+              "browseName": "REAL_IN_GLORIA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": 30,
+              "dataType": "Float"
+            }
+          ],
+          "intIn": [
+            {
+              "browseName": "INT_IN_GLORIA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": 10,
+              "dataType": "Int16"
+            }
+          ],
+          "intOut": [
+            {
+              "browseName": "INT_OUT_GLORIA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": 10,
+              "dataType": "Int16"
+            }
+          ],
+          "msgRead": [
+            {
+              "browseName": "MSG_READ_GLORIA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": null,
+              "dataType": "MESSAGE"
+            },
+            {
+              "browseName": "MSG_READ_INT_GLORIA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": null,
+              "dataType": "MESSAGE"
+            }
+          ],
+          "msgWrite": [
+            {
+              "browseName": "MSG_WRITE_INT_GLORIA",
+              "node": {
+                "nsUri": "AQUATECH4",
+                "identifier": null
+              },
+              "arrayLength": null,
+              "dataType": "MESSAGE"
+            }
+          ]
+        },
+        "connection": {
+          "sourceBuffer": "MSG_READ_GLORIA",
+          "done": null,
+          "error": null,
+          "timeout": null,
+          "mappingStatus": "unmapped",
+          "confidence": "estimated"
+        },
+        "signals": [
+          {
+            "buffer": "intOut",
+            "sourceBuffer": "INT_OUT_GLORIA",
+            "index": 0,
+            "domainKey": "valve2",
+            "label": "Válvula de entrada",
+            "_nota": "Válvula de ENTRADA on/off como en Cabuyo: abrir bit2 (4), cerrar bit3 (8) en INT_OUT_GLORIA[0], orden sostenida, estado en INT_IN_GLORIA[1]. writable: false hasta la prueba en campo y la autorización de Operación.",
+            "flowDomainKey": "inletFlow1",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false,
+            "write": {
+              "target": {
+                "channel": "intOut",
+                "sourceBuffer": "INT_OUT_GLORIA",
+                "index": 0
+              },
+              "commands": {
+                "open": 4,
+                "close": 8
+              },
+              "mode": "bitmask",
+              "sustained": true,
+              "readBack": {
+                "channel": "intIn",
+                "sourceBuffer": "INT_IN_GLORIA",
+                "index": 1,
+                "confirmsWrittenValue": false,
+                "expectedByCommand": {
+                  "open": 1,
+                  "close": 2
+                },
+                "mask": 3,
+                "faultMask": 16,
+                "stateVerified": false
+              },
+              "timeoutMs": 5000,
+              "permission": "control_valves",
+              "_riesgo": "BORRADOR (2026-12-17): tag PROPUESTO por Aquora con el mismo esquema e índices de Cabuyo, que según el integrador siguen estas plantas. Sin publicar en el PLC maestro ni verificar en campo. Válvula de ENTRADA on/off como en Cabuyo: abrir bit2 (4), cerrar bit3 (8) en INT_OUT_GLORIA[0], orden sostenida, estado en INT_IN_GLORIA[1]. writable: false hasta la prueba en campo y la autorización de Operación."
+            }
+          },
+          {
+            "buffer": "intOut",
+            "sourceBuffer": "INT_OUT_GLORIA",
+            "index": 1,
+            "domainKey": "valve1",
+            "label": "Válvula de salida",
+            "_nota": "CONSIGNA de apertura de la válvula de SALIDA proporcional (INT_OUT_GLORIA[1], 0-100 %), APAGADA (writable: false) hasta la prueba en campo y la autorización de Operación. Pendiente con el integrador: que el PLC aplique esta consigna (en Cabuyo no la aplica, 2026-12-16).",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "flowDomainKey": "outletFlow1",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false,
+            "write": {
+              "target": {
+                "channel": "intOut",
+                "sourceBuffer": "INT_OUT_GLORIA",
+                "index": 1
+              },
+              "commands": {
+                "setpoint": true
+              },
+              "mode": "absolute",
+              "setpoint": {
+                "min": 0,
+                "max": 100,
+                "unit": "%",
+                "tolerance": 2
+              },
+              "readBack": {
+                "channel": "realIn",
+                "sourceBuffer": "REAL_IN_GLORIA",
+                "index": 16,
+                "confirmsWrittenValue": false,
+                "stateVerified": false
+              },
+              "timeoutMs": 120000,
+              "permission": "control_valves",
+              "_riesgo": "BORRADOR (2026-12-17): tag PROPUESTO por Aquora con el mismo esquema e índices de Cabuyo, que según el integrador siguen estas plantas. Sin publicar en el PLC maestro ni verificar en campo. CONSIGNA de apertura de la válvula de SALIDA proporcional (INT_OUT_GLORIA[1], 0-100 %), APAGADA (writable: false) hasta la prueba en campo y la autorización de Operación. Pendiente con el integrador: que el PLC aplique esta consigna (en Cabuyo no la aplica, 2026-12-16)."
+            }
+          },
+          {
+            "buffer": "intIn",
+            "sourceBuffer": "INT_IN_GLORIA",
+            "index": 1,
+            "domainKey": "valve2State",
+            "label": "Estado válvula de entrada",
+            "_nota": "Estado de la válvula de entrada como en Cabuyo: abierta bit0 (1), cerrada bit1 (2), falla bit4 (16). stateTrusted: false hasta que el integrador confirme la codificación en campo.",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false,
+            "stateEncoding": {
+              "bits": {
+                "open": 1,
+                "close": 2,
+                "fault": 16
+              }
+            },
+            "stateTrusted": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 7,
+            "domainKey": "inletFlow1",
+            "label": "Caudal de entrada",
+            "unit": "l/s",
+            "min": 0,
+            "max": 1000,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 0,
+            "domainKey": "outletFlow1",
+            "label": "Caudal de salida",
+            "unit": "l/s",
+            "min": 0,
+            "max": 1000,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 12,
+            "domainKey": "inletPressure1",
+            "label": "Presión de entrada",
+            "unit": "psi",
+            "min": -15,
+            "max": 232,
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          },
+          {
+            "buffer": "realIn",
+            "index": 16,
+            "domainKey": "valve1Position",
+            "label": "Válvula de salida",
+            "_nota": "Apertura de la válvula de SALIDA, 0-100 %. Pendiente con el integrador: que REAL_IN_GLORIA[16] informe la apertura real (en Cabuyo llega en 0, 2026-12-16).",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "flowDomainKey": "outletFlow1",
+            "mappingStatus": "mapped",
+            "confidence": "estimated",
+            "writable": false
+          }
+        ]
+      }
     }
   ]
 }

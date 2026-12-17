@@ -193,6 +193,12 @@ export const escenarioSchema = z
      * `encenderConsignas` y docs/CONSIGNA_VALVULA_PROPORCIONAL.md.
      */
     consignasEncendidas: z.array(z.string().regex(/^[a-z][a-z0-9-]*\/valve\d+$/)).min(1).optional(),
+    /**
+     * Plantas EN INTEGRACIÓN cuyo `borrador` sube, solo en la simulación, al nivel de la planta: así se
+     * ven en local con los tags propuestos. Misma copia temporal que `consignasEncendidas`; el mapping de
+     * producción no se toca y la planta sigue en integración en producción. Ver `promoverBorradores`.
+     */
+    promoverBorradores: z.array(z.string().regex(/^[a-z][a-z0-9-]*$/)).min(1).optional(),
   })
   .strict();
 
@@ -217,6 +223,58 @@ export function encenderConsignas(doc: unknown, claves: string[]): unknown {
     senal.writable = true;
   }
   return copia;
+}
+
+type PlantaCruda = {
+  plantId?: string;
+  opcBuffers?: Record<string, { node?: { identifier?: string | null } }[]>;
+  connection?: unknown;
+  signals?: unknown[];
+  borrador?: { opcBuffers?: PlantaCruda['opcBuffers']; connection?: unknown; signals?: unknown[] };
+};
+
+/**
+ * Copia del mapping con el `borrador` de estas plantas SUBIDO al nivel de la planta, como quedará el día
+ * que el integrador publique los tags. Un GUID aún pendiente (`identifier: null`) pasa a `s=SIM/<tag>`:
+ * el simulador no resuelve nodos, y en un PLC real ese nodo no existiría. Solo acepta plantas sin
+ * buffers con borrador: promover encima de una planta conectada borraría su mapping real. No modifica `doc`.
+ */
+export function promoverBorradores(doc: unknown, plantIds: string[]): unknown {
+  const copia = JSON.parse(JSON.stringify(doc)) as { plants?: PlantaCruda[] };
+  for (const id of plantIds) {
+    const p = copia.plants?.find((x) => x.plantId === id);
+    if (!p) throw new Error(`promoverBorradores: ${id} no existe en el mapping`);
+    if (!p.borrador) throw new Error(`promoverBorradores: ${id} no tiene borrador`);
+    if (Object.keys(p.opcBuffers ?? {}).length > 0) throw new Error(`promoverBorradores: ${id} ya tiene buffers`);
+    const buffers = p.borrador.opcBuffers ?? {};
+    for (const lista of Object.values(buffers)) {
+      for (const b of lista) {
+        if (b.node && !b.node.identifier) b.node.identifier = `s=SIM/${(b as { browseName?: string }).browseName ?? '?'}`;
+      }
+    }
+    p.opcBuffers = buffers;
+    p.connection = p.borrador.connection;
+    p.signals = p.borrador.signals ?? [];
+    delete p.borrador;
+  }
+  return copia;
+}
+
+/**
+ * El mapping que simula un escenario: el suyo con las consignas encendidas y los borradores promovidos.
+ * Si cambia algo, la copia queda marcada como de SIMULACIÓN (no arranca contra el PLC real) y recuerda
+ * de qué archivo sale (`derivadoDe`), que es lo que `opcionesDelEntorno` compara con el escenario.
+ * Sin cambios, null: se usa el archivo tal cual.
+ */
+export function derivarMappingDeSimulacion(doc: unknown, escenario: SimScenarioFile, rutaOriginal: string): unknown {
+  const { consignasEncendidas: encender, promoverBorradores: promover } = escenario;
+  if (!encender && !promover) return null;
+  let copia = doc;
+  if (promover) copia = promoverBorradores(copia, promover);
+  if (encender) copia = encenderConsignas(copia, encender);
+  const d = copia as { generatedFrom?: Record<string, unknown> };
+  d.generatedFrom = { ...(d.generatedFrom ?? {}), simulationOnly: true, derivadoDe: rutaOriginal };
+  return d;
 }
 
 // ── Resolución de rutas ─────────────────────────────────────────────────────────────
@@ -495,7 +553,10 @@ export function opcionesDelEntorno(mapping: LoadedMapping, rutaMappingCargado: s
 
   const leido = leerEscenario(resolverRutaEscenario(nombre));
   const opts = opcionesDesdeEscenario(leido);
-  if (opts.mappingPath && (!rutaMappingCargado || !mismaRuta(opts.mappingPath, rutaMappingCargado))) {
+  // La copia temporal de dev:sim (consignas encendidas, borradores promovidos) cuenta como su original.
+  const derivadoDe = (mapping.raw as { generatedFrom?: { derivadoDe?: unknown } } | null)?.generatedFrom?.derivadoDe;
+  const rutaEfectiva = esMappingSoloSimulacion(mapping) && typeof derivadoDe === 'string' ? derivadoDe : rutaMappingCargado;
+  if (opts.mappingPath && (!rutaEfectiva || !mismaRuta(opts.mappingPath, rutaEfectiva))) {
     throw new Error(
       `El escenario ${leido.archivo} exige el mapping ${opts.mappingPath}, pero la app cargó ` +
         `${rutaMappingCargado ?? '(desconocido)'}. Arranca con \`npm run dev:sim\` (fija OPC_MAPPING_PATH) ` +

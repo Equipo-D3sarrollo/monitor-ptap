@@ -472,6 +472,56 @@
         }
       }
     },
+    "borradorNodeRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nsUri", "identifier"],
+      "description": "Como nodeRef, pero el identifier puede ser null: el tag está propuesto y el integrador aún no lo ha publicado.",
+      "properties": {
+        "nsUri": { "type": "string", "minLength": 1 },
+        "identifier": { "anyOf": [{ "$ref": "#/$defs/nodeRef/properties/identifier" }, { "type": "null" }] }
+      }
+    },
+    "borradorBufferArray": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["browseName", "node"],
+        "properties": {
+          "browseName": { "type": "string", "minLength": 1 },
+          "node": { "$ref": "#/$defs/borradorNodeRef" },
+          "arrayLength": { "type": ["integer", "null"], "minimum": 0 },
+          "dataType": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "borrador": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["opcBuffers", "connection", "signals"],
+      "description": "Mapping PREPARADO de una planta en integración, con los tags propuestos al integrador. El backend no lo suscribe ni lo lee como señales: solo anuncia sus señales (nombre y unidad) para las tarjetas «Esperando señal del PLC», y dev:sim puede promoverlo en una copia de simulación. Solo vale en una planta sin buffers ni señales; el día que el integrador publique los tags se completan los GUID y su contenido sube al nivel de la planta.",
+      "properties": {
+        "_nota": { "type": "string" },
+        "opcBuffers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "realIn": { "$ref": "#/$defs/borradorBufferArray" },
+            "realOut": { "$ref": "#/$defs/borradorBufferArray" },
+            "intIn": { "$ref": "#/$defs/borradorBufferArray" },
+            "intOut": { "$ref": "#/$defs/borradorBufferArray" },
+            "bitIn": { "$ref": "#/$defs/borradorBufferArray" },
+            "bitOut": { "$ref": "#/$defs/borradorBufferArray" },
+            "msgRead": { "$ref": "#/$defs/borradorBufferArray" },
+            "msgWrite": { "$ref": "#/$defs/borradorBufferArray" }
+          }
+        },
+        "connection": { "$ref": "#/$defs/connection" },
+        "signals": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/signal" } }
+      }
+    },
     "plant": {
       "type": "object",
       "additionalProperties": false,
@@ -496,7 +546,8 @@
         "signals": {
           "type": "array",
           "items": { "$ref": "#/$defs/signal" }
-        }
+        },
+        "borrador": { "$ref": "#/$defs/borrador" }
       }
     }
   }

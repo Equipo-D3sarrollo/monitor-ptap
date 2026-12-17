@@ -23,7 +23,8 @@ import {
 import { useValveSupervisor, type SupervisedValve } from '../../hooks/useValveSupervisor';
 import { useDashboardPrefs } from '../../services/dashboard-prefs';
 import { getAuthGeneration } from '../../services/api';
-import { EN_INTEGRACION } from '../../services/plant-status';
+import { EN_INTEGRACION, senalesPrevistas } from '../../services/plant-status';
+import { SenalesPrevistas } from '../../components/SenalesPrevistas';
 import { Fonts } from '../../constants/fonts';
 import { estilosConTema, useTheme } from '../../context/ThemeContext';
 
@@ -81,6 +82,7 @@ export default function ElectrovalvulasScreen() {
   const frozen = livenessState === 'frozen';
   // Aún no conectada al PLC maestro: su `frozen` no es una caída (ver services/plant-status.ts).
   const integrationPending = snapshot?.integrationPending === true;
+  const valvulasPrevistas = senalesPrevistas(snapshot?.expectedSignals).valvulas;
   const apiReachable = !isError || (!!snapshot && !snapshot.pending);
   const showError = isError && !snapshot;
   const plantName = snapshot?.displayName ?? selectedPlant.name;
@@ -248,6 +250,16 @@ export default function ElectrovalvulasScreen() {
               onRetry={() => void refetch()}
               retryLabel="Reintentar la carga de las electroválvulas"
             />
+          ) : valves.length === 0 && integrationPending && valvulasPrevistas.length > 0 ? (
+            // Las válvulas que tendrá, sin estado ni botones: aún no hay nada que leer ni que mandar.
+            <View>
+              <View style={styles.loadingWrap}>
+                <Ionicons name="construct-outline" size={34} color={t.antTextoSec} />
+                <Text style={styles.loadingText}>{EN_INTEGRACION.titulo}</Text>
+                <Text style={styles.loadingSub}>{EN_INTEGRACION.previstas}</Text>
+              </View>
+              <SenalesPrevistas items={valvulasPrevistas} unaColumna />
+            </View>
           ) : valves.length === 0 && integrationPending ? (
             // No es «sin válvulas mapeadas» a secas: las tiene en campo, pero la planta aún no está
             // conectada al PLC maestro, y decirlo así evita que alguien lo reporte como una falla.
