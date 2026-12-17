@@ -93,7 +93,8 @@ export class TankOverflowDetector implements OnModuleInit, OnModuleDestroy {
           for (const a of analyzeWarnLevels(snapshot, tankN, s.opWarnLevels, cruces, dia, now)) {
             const n: NewNotification = {
               kind: 'tank_level',
-              severity: 'warning',
+              // La gravedad la fija cada nivel en el mapping; el crítico atraviesa el «no molestar».
+              severity: a.severity,
               plantId: snapshot.plantId,
               subject: `tank${tankN}`,
               title: a.title,

@@ -120,7 +120,10 @@ export function semanticErrors(mapping: unknown): string[] {
         if (!/^tank\d+Level$/.test(String(s.domainKey))) {
           errors.push(`${label}: opWarnLevels solo vale en tank<N>Level, no en "${String(s.domainKey)}"`);
         }
-        for (const n of s.opWarnLevels) {
+        const niveles = s.opWarnLevels.map((x: unknown) => (typeof x === 'object' && x !== null ? (x as { level?: unknown }).level : x));
+        if (new Set(niveles).size !== niveles.length) errors.push(`${label}: opWarnLevels repite un nivel en "${String(s.domainKey)}"`);
+        for (const n of niveles) {
+          if (typeof n !== 'number') continue; // lo dice el schema
           if ((typeof s.opMin === 'number' && n <= s.opMin) || (typeof s.opMax === 'number' && n >= s.opMax)) {
             errors.push(`${label}: opWarnLevels ${String(n)} fuera de opMin/opMax en "${String(s.domainKey)}"`);
           }

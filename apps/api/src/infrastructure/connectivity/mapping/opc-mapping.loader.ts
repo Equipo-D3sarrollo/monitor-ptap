@@ -24,6 +24,14 @@ export interface MonitorTarget {
   dataType: string | null;
 }
 
+/** Un nivel de aviso de tanque (`opWarnLevels`): un número del JSON es amarillo y sin nombre. */
+export interface AvisoDeNivel {
+  levelM: number;
+  severity: 'warning' | 'critical';
+  /** Nombre del aviso para el operario, p. ej. «tanque bajo». */
+  label: string | null;
+}
+
 /** Par opMin/opMax para un tipo de día concreto (ver `SignalMapping.opRangeByDay`). */
 export interface RangoOperativo {
   opMin?: number;
@@ -261,8 +269,8 @@ export interface SignalMapping {
   /** Rango operativo/normativo (se expone en el DTO para que el front lo muestre). */
   opMin?: number | null;
   opMax?: number | null;
-  /** Solo en `tank<N>Level`: niveles (m) con aviso amarillo al bajar de ellos. */
-  opWarnLevels?: number[];
+  /** Solo en `tank<N>Level`: niveles con aviso al bajar de ellos. */
+  opWarnLevels?: AvisoDeNivel[];
   /**
    * Rango operativo que CAMBIA segun el dia. Cuando esta, MANDA sobre opMin/opMax para el tipo de
    * dia que toque; `opMin`/`opMax` quedan como valor por defecto. El caudal de salida de La Voragine
@@ -384,7 +392,7 @@ interface RawSignal {
   max?: number;
   opMin?: number;
   opMax?: number;
-  opWarnLevels?: number[];
+  opWarnLevels?: (number | { level: number; severity: AvisoDeNivel['severity']; label?: string })[];
   opRangeByDay?: { semana?: RangoOperativo; finde?: RangoOperativo };
   mappingStatus?: string;
   confidence?: string;
@@ -1080,7 +1088,11 @@ export function loadMapping(explicitPath?: string): LoadedMapping {
         max: typeof s.max === 'number' ? s.max : null,
         opMin: typeof s.opMin === 'number' ? s.opMin : null,
         opMax: typeof s.opMax === 'number' ? s.opMax : null,
-        ...(s.opWarnLevels ? { opWarnLevels: s.opWarnLevels } : {}),
+        ...(s.opWarnLevels
+          ? { opWarnLevels: s.opWarnLevels.map((x) => (typeof x === 'number'
+              ? { levelM: x, severity: 'warning' as const, label: null }
+              : { levelM: x.level, severity: x.severity, label: x.label ?? null })) }
+          : {}),
         ...(s.opRangeByDay ? { opRangeByDay: s.opRangeByDay } : {}),
         mappingStatus: s.mappingStatus === 'unmapped' ? 'unmapped' : 'mapped',
         confidence: (s.confidence as SignalMapping['confidence']) ?? 'inferred',

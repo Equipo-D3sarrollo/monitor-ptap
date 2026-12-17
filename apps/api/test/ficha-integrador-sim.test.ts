@@ -129,7 +129,7 @@ test('scenario produccion emite todos los buffers mapeados y deja sin telemetrí
   assert.equal(cabuyoSnapshot.signals.valve1Position.stateTrusted, false, 'la app recibe que esa apertura no es fiable');
 
   // Tanque confirmado por el operario (2026-12-16): el escenario publica lo leído en campo en [5] y [6].
-  for (const [domainKey, value, unit, opMin, opMax] of [['tank1Level', 1.122, 'm', 0.65, 2.62], ['tank1Volume', 11.559, 'm³', undefined, undefined]] as const) {
+  for (const [domainKey, value, unit, opMin, opMax] of [['tank1Level', 1.122, 'm', 0.1, 2.62], ['tank1Volume', 11.559, 'm³', undefined, undefined]] as const) {
     const signal = cabuyoSnapshot.signals[domainKey];
     assert.deepEqual([signal.value, signal.unit, signal.confidence], [value, unit, 'confirmed'], domainKey);
     assert.deepEqual([signal.opMin, signal.opMax], [opMin, opMax], `${domainKey}: rango operativo`);

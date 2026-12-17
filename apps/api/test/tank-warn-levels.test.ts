@@ -1,4 +1,4 @@
-/** Avisos intermedios de nivel (`opWarnLevels`): Cabuyo, 1,31 m y 0,87 m (2026-12-16). */
+/** Avisos de nivel (`opWarnLevels`) de Cabuyo: 1,31 y 0,87 m amarillos, 0,65 m «tanque bajo» crítico. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -48,7 +48,7 @@ function banco() {
       snapshot = {
         plantId: 'cabuyo',
         signals: {
-          tank1Level: { value: nivel, unit: 'm', usable: true, quality: 'Good', label: 'Nivel tanque 1', opMin: 0.65, opMax: 2.62, ts: now.toISOString(), ...over },
+          tank1Level: { value: nivel, unit: 'm', usable: true, quality: 'Good', label: 'Nivel tanque 1', opMin: 0.1, opMax: 2.62, ts: now.toISOString(), ...over },
         },
       } as unknown as PlantSnapshotDto;
       const antes = filas.size;
@@ -60,23 +60,33 @@ function banco() {
 
 const A131 = ['warning Nivel tanque 1: por debajo de 1,31 m'];
 const A087 = ['warning Nivel tanque 1: por debajo de 0,87 m'];
+const A065 = ['critical Nivel tanque 1: tanque bajo (0,65 m)'];
+const MINIMO = ['critical Nivel tanque 1: por debajo del mínimo de servicio'];
 
-test('mapping de PRODUCCIÓN: solo Cabuyo tiene avisos intermedios, en 1.31 y 0.87', () => {
+test('mapping de PRODUCCIÓN: solo Cabuyo tiene avisos de nivel, con opMin 0.1', () => {
   assert.deepEqual(
-    mapping.signals.filter((s) => s.opWarnLevels).map((s) => [s.plantId, s.domainKey, s.opWarnLevels]),
-    [['cabuyo', 'tank1Level', [1.31, 0.87]]],
+    mapping.signals.filter((s) => s.opWarnLevels).map((s) => [s.plantId, s.domainKey, s.opMin, s.opWarnLevels]),
+    [['cabuyo', 'tank1Level', 0.1, [
+      { levelM: 1.31, severity: 'warning', label: null },
+      { levelM: 0.87, severity: 'warning', label: null },
+      { levelM: 0.65, severity: 'critical', label: 'tanque bajo' },
+    ]]],
   );
 });
 
-test('bajando: cada umbral avisa una vez en amarillo y solo el mínimo es crítico', async () => {
+test('bajando: 1,31 y 0,87 en amarillo, 0,65 «tanque bajo» crítico y el mínimo 0,1 crítico', async () => {
   const b = banco();
   assert.deepEqual(await b.barrer(1.332), []);
   assert.deepEqual(await b.barrer(1.3), A131);
   assert.deepEqual(await b.barrer(1.1), []);
   assert.deepEqual(await b.barrer(0.86), A087, 'el de 1,31 no tapa al de 0,87');
   assert.deepEqual(await b.barrer(0.7), []);
-  assert.deepEqual(await b.barrer(0.64), ['critical Nivel tanque 1: por debajo del mínimo de servicio']);
-  assert.match([...b.filas.values()][0].message, /nivel \(1,30 m\).*1,31 m; el mínimo de servicio es 0,65 m/i);
+  assert.deepEqual(await b.barrer(0.64), A065);
+  assert.deepEqual(await b.barrer(0.3), []);
+  assert.deepEqual(await b.barrer(0.09), MINIMO, 'por debajo de opMin sigue el aviso del mínimo');
+  assert.deepEqual(await b.barrer(0.05), []);
+  assert.match([...b.filas.values()][0].message, /nivel \(1,30 m\).*1,31 m; el mínimo de servicio es 0,10 m/i);
+  assert.match([...b.filas.values()][2].message, /por debajo del aviso de tanque bajo de 0,65 m/);
 });
 
 test('oscilar alrededor del umbral no repite, ni el mismo día ni al siguiente', async () => {
@@ -100,8 +110,11 @@ test('si cruza varios de golpe solo avisa el más bajo, y el otro no sale al rec
   assert.deepEqual(await b.barrer(0.8), A087);
   assert.deepEqual(await b.barrer(1.1), []);
   const c = banco();
-  assert.equal((await c.barrer(0.5)).length, 1, 'bajo el mínimo, solo el crítico');
-  assert.deepEqual(await c.barrer(0.7), []);
+  assert.deepEqual(await c.barrer(0.5), A065, 'de golpe a 0,5: solo el «tanque bajo»');
+  assert.deepEqual(await c.barrer(0.8), []);
+  const d = banco();
+  assert.deepEqual(await d.barrer(0.05), MINIMO, 'bajo el mínimo, solo el crítico del mínimo');
+  assert.deepEqual(await d.barrer(0.4), [], 'y al recuperarse no salen los que se saltó');
 });
 
 test('reiniciar la API no repite el aviso del día, y un fallo de la base se reintenta', async () => {
@@ -122,16 +135,29 @@ test('una lectura vieja, no usable o negativa no avisa', async () => {
   assert.deepEqual(await b.barrer(1.3), A131, 'y no dejan el umbral gastado');
 });
 
+test('el «tanque bajo» crítico se rearma y repite al día siguiente como los demás', async () => {
+  const b = banco();
+  assert.deepEqual(await b.barrer(0.6), A065);
+  assert.deepEqual(await b.barrer(0.66), [], 'dentro del margen no se rearma');
+  assert.deepEqual(await b.barrer(0.6), []);
+  await b.barrer(0.75, DIA2);
+  assert.deepEqual(await b.barrer(0.6, DIA2), A065);
+});
+
 test('validate:mapping rechaza umbrales fuera de opMin/opMax o en otra señal', () => {
   const schema = loadJson(join(CONFIG, 'opc_mapping.schema.json')) as object;
-  type Doc = { plants: { plantId: string; signals: { domainKey: string; opWarnLevels?: number[] }[] }[] };
-  const con = (domainKey: string, niveles: number[]) => {
+  type Doc = { plants: { plantId: string; signals: { domainKey: string; opWarnLevels?: unknown[] }[] }[] };
+  const con = (domainKey: string, niveles: unknown[]) => {
     const doc = loadJson(RUTA) as Doc;
     doc.plants.find((p) => p.plantId === 'cabuyo')!.signals.find((s) => s.domainKey === domainKey)!.opWarnLevels = niveles;
     return validateMapping(schema, doc).ok;
   };
   assert.equal(con('tank1Level', [1.31, 0.87]), true);
-  assert.equal(con('tank1Level', [0.65]), false);
+  assert.equal(con('tank1Level', [1.31, { level: 0.65, severity: 'critical', label: 'tanque bajo' }]), true);
+  assert.equal(con('tank1Level', [0.1]), false);
+  assert.equal(con('tank1Level', [0.65, { level: 0.65, severity: 'critical' }]), false, 'nivel repetido');
+  assert.equal(con('tank1Level', [{ level: 0.65, severity: 'info' }]), false);
+  assert.equal(con('tank1Level', [{ level: 0.65 }]), false);
   assert.equal(con('tank1Level', [2.62]), false);
   assert.equal(con('tank1Level', []), false);
   assert.equal(con('tank1Volume', [5]), false);

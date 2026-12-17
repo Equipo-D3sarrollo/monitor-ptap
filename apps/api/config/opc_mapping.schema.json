@@ -154,8 +154,22 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "type": "number", "exclusiveMinimum": 0 },
-          "description": "Solo en tank<N>Level: niveles intermedios (m) que generan un aviso AMARILLO cuando el tanque baja de ellos. Cada uno tiene que quedar entre opMin y opMax; el aviso crítico sigue siendo el de opMin."
+          "items": {
+            "oneOf": [
+              { "type": "number", "exclusiveMinimum": 0 },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["level", "severity"],
+                "properties": {
+                  "level": { "type": "number", "exclusiveMinimum": 0 },
+                  "severity": { "enum": ["warning", "critical"] },
+                  "label": { "type": "string", "minLength": 1 }
+                }
+              }
+            ]
+          },
+          "description": "Solo en tank<N>Level: niveles (m) que generan un aviso cuando el tanque baja de ellos. Un número es un aviso AMARILLO; { level, severity, label } fija la gravedad y el nombre (p. ej. 'tanque bajo'). Cada uno tiene que quedar entre opMin y opMax; por debajo de opMin sigue el aviso crítico del mínimo."
         },
         "opRangeByDay": {
           "type": "object",

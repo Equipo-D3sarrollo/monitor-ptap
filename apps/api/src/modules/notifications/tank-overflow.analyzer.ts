@@ -1,4 +1,5 @@
-import type { PlantSnapshotDto, SignalDto } from '@ptap/shared';
+import type { NotificationSeverity, PlantSnapshotDto, SignalDto } from '@ptap/shared';
+import type { AvisoDeNivel } from '../../infrastructure/connectivity/mapping/opc-mapping.loader';
 
 /**
  * ¿Por qué un tanque marca más del 100 %?
@@ -321,13 +322,14 @@ export const MARGEN_REARME_M = 0.05;
 
 export interface AvisoIntermedio {
   umbralM: number;
+  severity: NotificationSeverity;
   title: string;
   message: string;
   action: string;
 }
 
 /**
- * Avisos amarillos al bajar de un nivel intermedio (`opWarnLevels`), por encima del mínimo.
+ * Avisos al bajar de un nivel de `opWarnLevels`, por encima del mínimo. Cada nivel trae su gravedad.
  *
  * Se avisa el día del CRUCE y no se repite los días siguientes mientras el tanque siga bajo: hace
  * falta que suba `MARGEN_REARME_M` sobre el umbral para rearmarlo. Durante ese día el aviso se
@@ -340,7 +342,7 @@ export interface AvisoIntermedio {
 export function analyzeWarnLevels(
   snapshot: PlantSnapshotDto,
   tankN: number,
-  umbrales: number[],
+  avisos: AvisoDeNivel[],
   cruces: Map<number, string>,
   hoy: string,
   now: Date = new Date(),
@@ -351,6 +353,7 @@ export function analyzeWarnLevels(
   const edad = edadHoras(signal.ts, now);
   if (edad !== null && edad >= ANTIGUEDAD_MAXIMA_H) return [];
 
+  const umbrales = avisos.map((a) => a.levelM);
   for (const u of umbrales) if (levelM >= u + MARGEN_REARME_M) cruces.delete(u);
 
   const minM = signal.opMin ?? null;
@@ -361,14 +364,18 @@ export function analyzeWarnLevels(
   if (bajoMinimo) return []; // ya lo cubre el aviso crítico del mínimo
 
   const contexto = contextoDe(snapshot, tankN, levelM, signal.opMax ?? null, inletFlow(snapshot.signals));
-  return umbrales
-    .filter((u) => levelM < u && cruces.get(u) === hoy)
-    .map((u) => ({
-      umbralM: u,
-      title: `${signal.label ?? `Tanque ${tankN}`}: por debajo de ${fmt(u)} m`,
+  const nombre = signal.label ?? `Tanque ${tankN}`;
+  return avisos
+    .filter((a) => levelM < a.levelM && cruces.get(a.levelM) === hoy)
+    .map((a) => ({
+      umbralM: a.levelM,
+      severity: a.severity,
+      title: a.label ? `${nombre}: ${a.label} (${fmt(a.levelM)} m)` : `${nombre}: por debajo de ${fmt(a.levelM)} m`,
       message:
-        `El nivel (${fmt(levelM)} m) está por debajo del aviso intermedio de ${fmt(u)} m` +
+        `El nivel (${fmt(levelM)} m) está por debajo del aviso ${a.label ? `de ${a.label}` : 'de nivel'} de ${fmt(a.levelM)} m` +
         `${minM !== null ? `; el mínimo de servicio es ${fmt(minM)} m` : ''}. Datos: ${contexto}.`,
-      action: 'Vigila el tanque: revisa la entrada de agua y el consumo antes de que llegue al mínimo.',
+      action: a.severity === 'critical'
+        ? 'Tanque bajo: reduce la salida o aumenta la entrada; revisa la válvula de entrada y la bomba.'
+        : 'Vigila el tanque: revisa la entrada de agua y el consumo antes de que llegue al mínimo.',
     }));
 }
