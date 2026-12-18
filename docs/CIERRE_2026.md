@@ -44,7 +44,10 @@ corresponde al tar `yosh-20261217b.tar` del commit `22c107c`.
 |---|---|---|
 | `release-b303e793117a-YoLwJQ` (**activa**) | `~/.config/aquora-push/v-20261217b` | `22c107c` |
 | `release-21fba9a97abe-e142sP` | `~/.config/aquora-push/v-20261217` | `b5ad794` (sha del tar `21fba9a9…`); también es la release con la que se compiló el APK 1.4.2 |
-| `release-4a3b16c48ace-…` **[VERIFICAR el sufijo]** | `~/.config/aquora-push/v-20261216` | `411d87e`, según el sha del tar `4a3b16c4…`. **[VERIFICAR en su `.ptap-release.json`]** |
+| `release-4a3b16c48ace-6wFb8S` | `~/.config/aquora-push/v-20261216` | `411d87e357457b348dc81d733092a126f61b7b72` (leído en su `.ptap-release.json` el 18/12) |
+
+Todas las releases viven en `~/android-build/releases/`. Las activaciones `v-20261217` y `v-20261216`
+tienen su `next.config.json` y su `runtime.cjs` (comprobado el 18/12).
 
 **No borrar** estas carpetas ni sus activaciones mientras sean la vuelta atrás.
 
@@ -61,7 +64,7 @@ corresponde al tar `yosh-20261217b.tar` del commit `22c107c`.
 
 ### Mantenimiento del 18/12/2026
 
-- 30 actualizaciones de Ubuntu instaladas. Kernel `6.8.0-155` **[VERIFICAR el nombre completo con `uname -r`]**.
+- 30 actualizaciones de Ubuntu instaladas. Kernel `6.8.0-155-generic`.
 - Reinicio de la VM sin problemas. PM2, nginx y MySQL arrancan solos.
 - OPC UA: 42/42 NodeIds resueltos después del reinicio.
 - **Disco al 88 % (5,4 GB libres).** Antes de compilar un APK o preparar otra release, liberar espacio:
@@ -89,7 +92,8 @@ uname -r
 
 - `pm2 describe`: `status` en `online`, `exec cwd` en `/home/xpertic_app/monitor-ptap/apps/api` y
   `script path` dentro de `~/.config/aquora-push/v-20261217b/`.
-- `systemctl is-active`: `active` en los dos. **[VERIFICAR que el servicio se llama `mysql` y no `mysqld`]**.
+- `systemctl is-active`: `active` en `nginx` y en `mysql`.
+- `uname -r`: `6.8.0-155-generic`.
 - Salud: `200` en las tres rutas locales y `{"status":"ok"…}` en la pública.
 - Disco: si pasa del 90 %, liberar espacio antes de cualquier otra cosa.
 
@@ -121,7 +125,8 @@ cat /var/www/ptap-download/version.json
 sha256sum /var/www/ptap-download/monitor-ptap.apk
 ```
 
-Debe decir `"version":"1.4.2"` y `"versionCode":11`. **[VERIFICAR el sha256 del APK publicado y anotarlo aquí: `________`]**.
+Debe decir `"version":"1.4.2"` y `"versionCode":11`. El sha256 del APK publicado es
+`3fa479269e8a8f7538c6d6b6fec34cd03f2770436168ceaaf5e38ae32538f089`.
 
 ### Mapping de producción contra el repo
 
@@ -186,7 +191,8 @@ Para ir a `v-20261216` (commit `411d87e`), se cambia la ruta de la segunda líne
 `~/.config/aquora-push/v-20261216/next.config.json`.
 
 Es el mismo mecanismo que la vuelta atrás de la 1.4.2 (`docs/DESPLIEGUE_VM.md`). Va sin `--only` porque
-`next.config.json` solo contiene `ptap-api`. **[VERIFICAR que las dos activaciones tienen su `next.config.json`]**:
+`next.config.json` solo contiene `ptap-api`. Las dos activaciones tienen su `next.config.json`; para
+comprobarlo otra vez:
 
 ```sh
 ls -l ~/.config/aquora-push/v-20261217/next.config.json ~/.config/aquora-push/v-20261216/next.config.json
@@ -198,7 +204,8 @@ Antes de volver atrás, revisar dos cosas:
   - El loader ignora los campos que no conoce, así que la API arranca.
   - Pero editar el mapeo desde la app puede fallar contra el schema.
   - **No editar el mapeo desde la app** mientras esté la API vieja.
-  - **[VERIFICAR qué mapping hay hoy en producción antes de volver atrás]**.
+  - El respaldo del mapping de producción del 18/12 pesa 144 943 bytes, lo mismo que el de `22c107c`
+    en el repo. **[VERIFICAR que su sha256 sea `5ff2b5d6…`]** (sección 2) para confirmar que es el mismo.
 - **Web:** la web que está publicada es la de la release activa. Si la vuelta atrás de la API dura más de
   unas horas, publicar también la web de esa release:
 
@@ -210,8 +217,9 @@ sudo -v
 sudo /usr/local/sbin/ptap-web-publish
 ```
 
-`ptap-web-publish` deja su propio respaldo en `/var/www/ptap-web.bak-<fecha>`. **[VERIFICAR qué
-respaldos de web existen hoy: `ls -d /var/www/ptap-web.bak-*`]**.
+`ptap-web-publish` deja su propio respaldo en `/var/www/ptap-web.bak-<fecha>`. También hay copias de la
+web anterior en `~/backups/20261216/dist-anterior/` y `~/backups/20261217/dist-anterior-3plantas/`.
+**[VERIFICAR qué respaldos `/var/www/ptap-web.bak-*` existen hoy: `ls -d /var/www/ptap-web.bak-*`]**.
 
 ### Mapping (VM)
 
@@ -226,7 +234,7 @@ sleep 30
 pm2 logs ptap-api --lines 300 --nostream --no-color | grep "NodeIds resueltos" | tail -1
 ```
 
-**[VERIFICAR el nombre exacto del archivo de mapping dentro de `~/backups/20261218/`]**.
+El archivo es `~/backups/20261218/opc_mapping.json`: 144 943 bytes, copiado a las 10:11 del 18/12.
 
 ### App Android (VM)
 
@@ -234,10 +242,10 @@ Vuelve a publicar el APK y el `version.json` anteriores. **Los teléfonos que ya
 quedan con ella**: Android no permite volver a una versión anterior encima.
 
 ```sh
-ls -l /var/backups/aquora-apk/manual-20261217-132141/
 D=/var/www/ptap-download
 R=/var/backups/aquora-apk/manual-20261217-132141
 sudo -v
+sudo ls -l "$R"
 sudo install -o www-data -g www-data -m 644 "$R/version.json" "$D/.version.json.old"
 sudo mv "$D/.version.json.old" "$D/version.json"
 sudo install -o www-data -g www-data -m 644 "$R/monitor-ptap.apk" "$D/.apk.old"
@@ -248,7 +256,11 @@ curl -s https://aquora.xpertic.co/api/app/version
 
 Primero se restaura `version.json` y después el APK, para no anunciar una versión que todavía no se
 puede descargar. La API vuelve a leer los dos archivos en cada petición: no hace falta reiniciarla.
-**[VERIFICAR que el respaldo contiene `monitor-ptap.apk` y `version.json` con esos nombres]**.
+
+- El respaldo contiene `monitor-ptap.apk` (33 223 264 bytes) y `version.json`, los dos del 2 de noviembre:
+  es la **1.4.1**.
+- Listarlo requiere `sudo`.
+- Después de la vuelta atrás, `/api/app/version` debe decir 1.4.1.
 
 ### Base de datos (VM)
 
@@ -270,10 +282,10 @@ Esa línea debe terminar en `-- Dump completed`. La restauración no se document
 | Dónde (VM) | Qué contiene |
 |---|---|
 | `~/backups/20261214` | despliegue 1.4.2: mapping (`2499374a…`), `opc_mapping_cabuyo.json`, `env.bak`, `pm2-describe.txt`, `dump.pm2`, copia de la activación `notif-cabuyo-20261204`, base (`db.sql.gz`) y la web anterior (`dist-anterior`) |
-| `~/backups/20261216` | **[VERIFICAR contenido]**: despliegue de `411d87e` |
-| `~/backups/20261217` | **[VERIFICAR contenido]**: despliegue de `b5ad794`/`22c107c` y publicación del APK |
-| `~/backups/20261218` | antes del mantenimiento de Ubuntu: **base de datos y mapping** |
-| `/var/backups/aquora-apk/manual-20261217-132141` | APK y `version.json` publicados antes de la 1.4.2 |
+| `~/backups/20261216` | `dist-anterior/` (web anterior) y `opc_mapping-antes.json`. **Sin base de datos** |
+| `~/backups/20261217` | `dist-anterior-3plantas/` (web anterior), `opc_mapping-antes.json`, `opc_mapping-antes-025.json` y `opc_mapping-antes-3plantas.json`. **Sin base de datos** |
+| `~/backups/20261218` | antes del mantenimiento de Ubuntu: `db.sql.gz` (10:55) y `opc_mapping.json` (10:11, 144 943 bytes) |
+| `/var/backups/aquora-apk/manual-20261217-132141` | `monitor-ptap.apk` (33 223 264 bytes) y `version.json` de la **1.4.1**, los dos del 2 de noviembre. Se lista con `sudo` |
 | `/var/www/ptap-web.bak-*` | web anterior, dejada por `ptap-web-publish` en cada publicación |
 
 Para revisar un respaldo de base (VM):
@@ -303,8 +315,8 @@ Sin `--no-tablespaces` falla, porque el usuario no tiene el privilegio `PROCESS`
 - apunta a una release borrada;
 - espera que lo publicado sea la 1.4.0.
 
-La publicación se hizo a mano. Estos son los pasos del plan revisado el 17/12. **[VERIFICAR contra lo que
-se ejecutó realmente y corregir aquí]**:
+La publicación se hizo a mano. Estos son los pasos del plan del 17/12 (**plan del 17/12, no registro**:
+puede no coincidir paso a paso con lo que se ejecutó):
 
 1. **Compilar (VM, sin `sudo`, 60–120 min):** `build-android` sobre `release-21fba9a97abe-e142sP`, con
    `nice -n 10 ionice -c 2 -n 7`, usando `tools/vm/ptap-stage-release.cjs`.
@@ -351,6 +363,11 @@ se ejecutó realmente y corregir aquí]**:
 - **Disco al 88 %:** liberar espacio antes del próximo APK o release.
 - **Mapping de producción sin versionar:** llevar al repo los cambios hechos a mano en la VM (ver la
   sección 2) para que el próximo despliegue no los pise.
+  - El respaldo del 18/12 pesa 144 943 bytes, igual que el mapping de `22c107c`.
+  - Ningún commit posterior de `guido` cambia el mapping.
+  - Los 149 142 bytes de la copia local de Windows son los 4 199 retornos de carro (CRLF) que agrega
+    git al sacar el archivo, no otro contenido.
+  - Para confirmar que es el mismo, falta el sha256 (sección 2).
 - **Notas de la versión:** **[VERIFICAR]** si `~/deploy-scripts/notas-version.txt` y `docs/NOVEDADES.md`
   ya cuentan el formato del volumen y la válvula de Cabuyo «sin dato del PLC».
 
@@ -358,13 +375,11 @@ se ejecutó realmente y corregir aquí]**:
 
 ## 6. Contactos de rol
 
-Solo roles. Los teléfonos y correos están en los canales internos del equipo, no en el repositorio.
+Solo roles, sin nombres ni teléfonos: los datos de contacto están en los canales internos del equipo.
 
-| Rol | Para qué | Quién |
-|---|---|---|
-| Responsable del despliegue / coordinador | decide si se despliega o se vuelve atrás; avisa a Operación | **[VERIFICAR quién queda de turno en vacaciones]** |
-| Usuario de la VM (`xpertic_app`) | comandos de las secciones 2 a 4 | quien tenga el acceso SSH **[VERIFICAR]** |
-| Administrador con `sudo` en la VM | publicar web y APK; servicios del sistema | `docs/DESPLIEGUE_VM.md` nombra a Pedro para la web; desde el 14/12 `xpertic_app` publica la web con su propio `sudo` **[VERIFICAR]** |
-| Operación | autoriza maniobras y mandos; debe estar presente en la primera orden real | **[VERIFICAR contacto de turno]** |
-| Integrador del PLC (Telcobras) | tags, índices y GUID nuevos; correcciones de Cabuyo | según `docs/plc/` |
-| Encargados de planta | rangos operativos, alturas de tanque y alarmas | el de Cabuyo entregó los datos del 16–17/12; los demás, **[VERIFICAR]** |
+| Rol | Para qué |
+|---|---|
+| Desarrollo | decide si se despliega o se vuelve atrás. Tiene el acceso SSH y `sudo` en la VM con el usuario `xpertic_app`: comandos de las secciones 2 a 4, publicación de web y APK y servicios del sistema |
+| Integrador del PLC | tags, índices y GUID nuevos; correcciones de Cabuyo |
+| Operación | autoriza maniobras y mandos; debe estar presente en la primera orden real; recibe el aviso antes y después de cada despliegue |
+| Encargados de planta | rangos operativos, alturas de tanque y alarmas |
