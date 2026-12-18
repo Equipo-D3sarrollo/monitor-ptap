@@ -28,6 +28,13 @@ Las secciones de prosa como esta se ignoran, así que se puede escribir con libe
 - En el teléfono, Aquora ya puede seguir el modo claro u oscuro de Android: elige «Según el sistema» en Ajustes, en «Apariencia».
 - Las cuentas de consulta ya no ven un mensaje de error al entrar, ni la campana ni los avisos para activar notificaciones, que no les correspondían.
 
+**Actualización del 16–17/12/2026** (sin instalar nada nuevo):
+
+- Cabuyo ya muestra el nivel, el volumen y el porcentaje de su tanque.
+- Avisos de nivel del tanque de Cabuyo: «tanque bajo», en amarillo, cuando baja a 0,65 m, y «estado crítico» por debajo de 0,25 m. Cada aviso llega con su gravedad.
+- El volumen y el caudal se ven con dos decimales y coma, por ejemplo 12,50 m³ y 3,25 L/s.
+- Cuando el equipo de Cabuyo no envía la apertura de la válvula, la app dice «Apertura sin dato del PLC» en lugar de «Cerrada · Apertura 0 %».
+
 ## 1.4.1 — 2026-11-02
 
 - Los avisos importantes pueden llegar como notificaciones al teléfono incluso cuando Aquora no está abierta. En la web también se pueden recibir avisos si el navegador lo permite.

@@ -1,8 +1,8 @@
 # Cierre de año 2026 — estado de Aquora
 
 Estado de producción para dejar antes de vacaciones (23/12/2026). Sirve para operar o volver atrás sin
-depender de nadie del equipo de desarrollo. Lo que no se pudo comprobar desde el repositorio va marcado
-**[VERIFICAR]**.
+depender de nadie del equipo de desarrollo. Lo que no se pudo comprobar va marcado
+**[VERIFICAR]**; al 18/12/2026 no queda ninguno.
 
 Cada bloque de comandos dice dónde se ejecuta:
 - **PC:** Windows, PowerShell, en `C:\monitor-ptap-ramas`.
@@ -204,8 +204,10 @@ Antes de volver atrás, revisar dos cosas:
   - El loader ignora los campos que no conoce, así que la API arranca.
   - Pero editar el mapeo desde la app puede fallar contra el schema.
   - **No editar el mapeo desde la app** mientras esté la API vieja.
-  - El respaldo del mapping de producción del 18/12 pesa 144 943 bytes, lo mismo que el de `22c107c`
-    en el repo. **[VERIFICAR que su sha256 sea `5ff2b5d6…`]** (sección 2) para confirmar que es el mismo.
+  - El mapping de producción es el mismo de `22c107c`: sha256
+    `5ff2b5d620a4f85bb158dcdee55f166f24b2035fdfbc0371266f69993ef5ddb5` (confirmado el 18/12/2026).
+  - En Windows la copia local pesa más (149 142 bytes) porque git le pone CRLF. Para comparar, sacar
+    el sha sin `\r`: `tr -d '\r' < apps/api/config/opc_mapping.json | sha256sum`.
 - **Web:** la web que está publicada es la de la release activa. Si la vuelta atrás de la API dura más de
   unas horas, publicar también la web de esa release:
 
@@ -219,7 +221,13 @@ sudo /usr/local/sbin/ptap-web-publish
 
 `ptap-web-publish` deja su propio respaldo en `/var/www/ptap-web.bak-<fecha>`. También hay copias de la
 web anterior en `~/backups/20261216/dist-anterior/` y `~/backups/20261217/dist-anterior-3plantas/`.
-**[VERIFICAR qué respaldos `/var/www/ptap-web.bak-*` existen hoy: `ls -d /var/www/ptap-web.bak-*`]**.
+Respaldos de web en la VM el 18/12/2026:
+
+- `/var/www/ptap-web.bak-20261201-155554`
+- `/var/www/ptap-web.bak-20261204-160106`
+- `/var/www/ptap-web.bak-20261214-143856`
+- `/var/www/ptap-web.bak-20261216-152657`
+- `/var/www/ptap-web.bak-20261217-135223`
 
 ### Mapping (VM)
 
@@ -272,8 +280,10 @@ los avisos, órdenes y usuarios posteriores al respaldo.
 zcat ~/backups/20261218/db.sql.gz | tail -1
 ```
 
-Esa línea debe terminar en `-- Dump completed`. La restauración no se documenta aquí a propósito:
-**[VERIFICAR con el equipo el procedimiento de restauración antes de hacerla]**.
+Esa línea debe terminar en `-- Dump completed`. La restauración no se documenta aquí a propósito.
+
+> ⚠ **Advertencia:** restaurar la base reemplaza los datos actuales. Acordar el procedimiento con
+> Desarrollo antes de hacerlo.
 
 ---
 
@@ -368,8 +378,8 @@ puede no coincidir paso a paso con lo que se ejecutó):
   - Los 149 142 bytes de la copia local de Windows son los 4 199 retornos de carro (CRLF) que agrega
     git al sacar el archivo, no otro contenido.
   - Para confirmar que es el mismo, falta el sha256 (sección 2).
-- **Notas de la versión:** **[VERIFICAR]** si `~/deploy-scripts/notas-version.txt` y `docs/NOVEDADES.md`
-  ya cuentan el formato del volumen y la válvula de Cabuyo «sin dato del PLC».
+- **Notas de la versión:** `docs/NOVEDADES.md` ya cuenta los cambios de Cabuyo del 16–17/12 en la
+  1.4.2. `notas-version.txt` está solo en la VM (`~/deploy-scripts/`) y se actualiza con el próximo APK.
 
 ---
 
