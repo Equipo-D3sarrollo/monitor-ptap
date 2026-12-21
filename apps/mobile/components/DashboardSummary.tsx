@@ -1,7 +1,10 @@
 import { memo } from 'react';
-import { View, Text } from 'react-native';
+import { Animated, Text, View } from 'react-native';
 import Ionicons from './AppIcon';
-import { estilosConTema, useTheme } from '../context/ThemeContext';
+import { estilosConTema, sombraFx, useTheme } from '../context/ThemeContext';
+import { FX } from '../services/effects-prefs';
+import { useCountUp } from '../hooks/useCountUp';
+import { useTilt } from '../hooks/useTilt';
 
 /**
  * Titular del tablero: cuántas señales hay, cuántas están fuera de rango y cuántas sin dato.
@@ -25,12 +28,15 @@ function DashboardSummaryBase({
   compact: boolean;
 }) {
   const allGood = anomalies === 0 && noData === 0;
-  const { t } = useTheme();
+  const { t, nombre, fx } = useTheme();
   const styles = useStyles();
+  const p = FX[fx];
+  const tilt = useTilt(p.inclinacion);
 
   return (
-    <View
-      style={styles.strip}
+    <Animated.View
+      {...tilt.handlers}
+      style={[styles.strip, sombraFx(t, nombre, fx, anomalies > 0), tilt.style]}
       accessibilityRole="summary"
       accessibilityLabel={
         allGood
@@ -38,25 +44,27 @@ function DashboardSummaryBase({
           : `${total} señales. ${anomalies} fuera de rango. ${noData} sin dato.`
       }
     >
-      <Stat icon="analytics-outline" color={t.antTextoSec} value={total} label="señales" />
+      <Stat icon="analytics-outline" color={t.antTextoSec} value={total} label="señales" ms={p.conteoMs} />
       <Stat
         icon={anomalies > 0 ? 'alert-circle' : 'checkmark-circle-outline'}
         color={anomalies > 0 ? t.antPeligro : t.antExito}
         value={anomalies}
         label="fuera de rango"
+        ms={p.conteoMs}
       />
       <Stat
         icon="help-circle-outline"
         color={noData > 0 ? t.antAdvertencia : t.antTextoSec}
         value={noData}
         label="sin dato"
+        ms={p.conteoMs}
       />
       {compact && (
         <View style={styles.compactTag}>
           <Text style={styles.compactTagText}>compacto</Text>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -65,17 +73,21 @@ function Stat({
   color,
   value,
   label,
+  ms,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
   value: number;
   label: string;
+  /** Duración del conteo; 0 = valor directo. El resumen accesible del padre usa el valor real. */
+  ms: number;
 }) {
   const styles = useStyles();
+  const mostrado = Math.round(useCountUp(value, ms));
   return (
     <View style={styles.stat}>
       <Ionicons name={icon} size={15} color={color} />
-      <Text style={[styles.statValue, { color }]}>{value}</Text>
+      <Text style={[styles.statValue, { color }]}>{mostrado}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );

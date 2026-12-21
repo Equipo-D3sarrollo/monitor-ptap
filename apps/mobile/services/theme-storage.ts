@@ -1,36 +1,54 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CLAVE_TEMA, leerPreferencia, type PreferenciaTema } from './theme-prefs';
-
-/** Guardado de la preferencia de tema: localStorage en web, AsyncStorage en Android. */
+import { CLAVE_EFECTOS, leerEfectos, type NivelEfectos } from './effects-prefs';
 
 /**
- * Web: lectura SÍNCRONA, para que el primer render ya salga con el tema correcto (sin parpadeo).
- * Android no tiene almacenamiento síncrono: devuelve undefined y se usa `cargarPreferencia`.
+ * Preferencias de apariencia (tema y efectos): localStorage en web, AsyncStorage en Android.
+ * Las dos se guardan igual; cada una con su clave y su lector, que convierte lo guardado en un valor
+ * válido.
  */
-export function preferenciaSincrona(plataforma: string): PreferenciaTema | undefined {
+
+/**
+ * Web: lectura SÍNCRONA, para que el primer render ya salga con el valor correcto (sin parpadeo).
+ * Android no tiene almacenamiento síncrono: devuelve undefined y se usa la carga asíncrona.
+ */
+function leerSincrono<T>(clave: string, leer: (raw: string | null) => T, plataforma: string): T | undefined {
   if (plataforma !== 'web') return undefined;
   try {
-    return leerPreferencia(globalThis.localStorage?.getItem(CLAVE_TEMA));
+    return leer(globalThis.localStorage?.getItem(clave) ?? null);
   } catch {
-    return 'oscuro';
+    return leer(null);
   }
 }
 
-export async function cargarPreferencia(plataforma: string): Promise<PreferenciaTema> {
-  const sync = preferenciaSincrona(plataforma);
-  if (sync) return sync;
+async function cargar<T>(clave: string, leer: (raw: string | null) => T, plataforma: string): Promise<T> {
+  const sync = leerSincrono(clave, leer, plataforma);
+  if (sync !== undefined) return sync;
   try {
-    return leerPreferencia(await AsyncStorage.getItem(CLAVE_TEMA));
+    return leer(await AsyncStorage.getItem(clave));
   } catch {
-    return 'oscuro';
+    return leer(null);
   }
 }
 
-export async function guardarPreferencia(pref: PreferenciaTema, plataforma: string): Promise<void> {
+async function guardar(clave: string, valor: string, plataforma: string): Promise<void> {
   try {
-    if (plataforma === 'web') globalThis.localStorage?.setItem(CLAVE_TEMA, pref);
-    else await AsyncStorage.setItem(CLAVE_TEMA, pref);
+    if (plataforma === 'web') globalThis.localStorage?.setItem(clave, valor);
+    else await AsyncStorage.setItem(clave, valor);
   } catch {
-    // Sin almacenamiento (modo privado, cuota): el tema vale para esta sesión y ya.
+    // Sin almacenamiento (modo privado, cuota): vale para esta sesión y ya.
   }
 }
+
+export const preferenciaSincrona = (plataforma: string): PreferenciaTema | undefined =>
+  leerSincrono(CLAVE_TEMA, leerPreferencia, plataforma);
+export const cargarPreferencia = (plataforma: string): Promise<PreferenciaTema> =>
+  cargar(CLAVE_TEMA, leerPreferencia, plataforma);
+export const guardarPreferencia = (pref: PreferenciaTema, plataforma: string): Promise<void> =>
+  guardar(CLAVE_TEMA, pref, plataforma);
+
+// Efectos: solo la web los pinta (ver effects-prefs.ts), así que basta la lectura síncrona.
+export const efectosSincronos = (plataforma: string): NivelEfectos | undefined =>
+  leerSincrono(CLAVE_EFECTOS, leerEfectos, plataforma);
+export const guardarEfectos = (nivel: NivelEfectos, plataforma: string): Promise<void> =>
+  guardar(CLAVE_EFECTOS, nivel, plataforma);

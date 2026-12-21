@@ -20,7 +20,15 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { TEMAS, type NombreTema, type Paleta } from '../constants/theme';
 import { resolverTema, temaAlterno, type PreferenciaTema } from '../services/theme-prefs';
-import { cargarPreferencia, guardarPreferencia, preferenciaSincrona } from '../services/theme-storage';
+import {
+  cargarPreferencia,
+  efectosSincronos,
+  guardarEfectos,
+  guardarPreferencia,
+  preferenciaSincrona,
+} from '../services/theme-storage';
+import { FX, conAlfa, nivelEfectivo, type NivelEfectos } from '../services/effects-prefs';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 
 interface TemaContexto {
   /** Colores del tema que se está pintando. */
@@ -30,6 +38,11 @@ interface TemaContexto {
   setPreferencia: (p: PreferenciaTema) => void;
   /** Botón de la barra: pasa al otro tema (y deja de seguir al sistema, si lo hacía). */
   alternar: () => void;
+  /** Nivel de efectos elegido (Ajustes, solo web). */
+  efectos: NivelEfectos;
+  setEfectos: (n: NivelEfectos) => void;
+  /** Nivel que se PINTA: `reducido` fuera de la web o con «reducir movimiento». */
+  fx: NivelEfectos;
 }
 
 /** Fuera del proveedor (tests, pantallas sueltas) todo sigue siendo el oscuro de siempre. */
@@ -39,6 +52,9 @@ const OSCURO: TemaContexto = {
   preferencia: 'oscuro',
   setPreferencia: () => {},
   alternar: () => {},
+  efectos: 'reducido',
+  setEfectos: () => {},
+  fx: 'reducido',
 };
 
 const Contexto = createContext<TemaContexto>(OSCURO);
@@ -62,6 +78,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     preferenciaSincrona(Platform.OS),
   );
   const esquema = useColorScheme();
+  const [efectos, setEf] = useState<NivelEfectos>(() => efectosSincronos(Platform.OS) ?? 'reducido');
+  const reducirMovimiento = useReducedMotion();
+  const fx = nivelEfectivo(efectos, Platform.OS, reducirMovimiento);
+  const setEfectos = useCallback((n: NivelEfectos) => {
+    setEf(n);
+    void guardarEfectos(n, Platform.OS);
+  }, []);
 
   useEffect(() => {
     if (preferencia !== undefined) {
@@ -115,8 +138,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       preferencia: preferencia ?? 'oscuro',
       setPreferencia,
       alternar,
+      efectos,
+      setEfectos,
+      fx,
     }),
-    [nombre, preferencia, setPreferencia, alternar],
+    [nombre, preferencia, setPreferencia, alternar, efectos, setEfectos, fx],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
@@ -144,6 +170,22 @@ export function estilosConTema<T extends Estilos>(
     const { nombre } = useTheme();
     return (cache[nombre] ??= StyleSheet.create(crear(TEMAS[nombre], nombre)));
   };
+}
+
+/**
+ * Elevación y halo de los efectos (solo web; en Android y en «Reducido» devuelve `{}`).
+ * El halo rojo es solo para un estado fuera de rango, y siempre acompaña al texto que lo dice.
+ */
+export function sombraFx(t: Paleta, nombre: NombreTema, nivel: NivelEfectos, alerta = false): ViewStyle {
+  const p = FX[nivel];
+  if (Platform.OS !== 'web' || p.elevacionBlur === 0) return {};
+  const capas = [
+    `0 ${p.elevacionY}px ${p.elevacionBlur}px ${conAlfa(t.fxSombra, nombre === 'claro' ? 0.18 : 0.55)}`,
+    // Filo claro arriba: en el oscuro la sombra negra casi no se ve, el filo es lo que eleva.
+    `inset 0 1px 0 ${conAlfa(t.fxBrillo, nombre === 'claro' ? 0.9 : 0.12)}`,
+  ];
+  if (alerta && p.halo > 0) capas.push(`0 0 ${p.halo}px ${conAlfa(t.critico, 0.45)}`);
+  return { boxShadow: capas.join(', ') } as ViewStyle;
 }
 
 /**

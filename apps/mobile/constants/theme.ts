@@ -57,6 +57,12 @@ export interface Paleta {
   agua: string;
   /** Línea de la superficie del agua del tanque (D2): da el borde que el relleno solo no da. */
   aguaSuperficie: string;
+  /** Efectos (solo web, ver services/effects-prefs.ts): color de la sombra de elevación. */
+  fxSombra: string;
+  /** Efectos: brillo del cilindro del tanque (centro claro del agua). */
+  fxBrillo: string;
+  /** Efectos: borde oscuro del cilindro del tanque. */
+  fxCilindro: string;
   /**
    * Paleta ANTERIOR (`Colors.bg`, `Colors.surface`…), que aún usan varias piezas. En oscuro conserva
    * su valor exacto; en claro se unifica con los tokens de arriba (decisión del PASO 0).
@@ -128,6 +134,9 @@ export const TEMAS: Record<NombreTema, Paleta> = {
     foco: B.blue,
     agua: Colors.login.waveMid,
     aguaSuperficie: B.blue,
+    fxSombra: '#000000',
+    fxBrillo: '#7CC8F0',
+    fxCilindro: '#020A12',
     antFondo: Colors.bg,
     antFondoTarjeta: Colors.bg,
     antSuperficie: Colors.surface,
@@ -182,6 +191,9 @@ export const TEMAS: Record<NombreTema, Paleta> = {
     foco: '#0B6AA2',
     agua: '#12608F',
     aguaSuperficie: '#2491CC',
+    fxSombra: '#0E1C28',
+    fxBrillo: '#FFFFFF',
+    fxCilindro: '#0B3A5A',
     antFondo: '#F2F5F7',
     antFondoTarjeta: '#FFFFFF',
     antSuperficie: '#FFFFFF',

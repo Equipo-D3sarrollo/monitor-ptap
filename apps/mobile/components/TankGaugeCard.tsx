@@ -1,5 +1,5 @@
-import { View, Text, Animated, Easing } from 'react-native';
-import { memo, useEffect, useRef, useState } from 'react';
+import { View, Text, Animated, Easing, Platform } from 'react-native';
+import { createElement, memo, useEffect, useRef, useState } from 'react';
 import Ionicons from './AppIcon';
 import { TankWave } from './TankWave';
 import { tankAutonomyText } from '../services/tank-autonomy';
@@ -8,7 +8,11 @@ import { isAutonomyLow, tankFill, tankState } from '../services/card-look';
 import { formatM3 } from '../services/units';
 import { useStateFlash } from '../hooks/useStateFlash';
 import { Fonts } from '../constants/fonts';
-import { estilosConTema, sombraTarjeta, useTheme } from '../context/ThemeContext';
+import { estilosConTema, sombraFx, sombraTarjeta, useTheme } from '../context/ThemeContext';
+import { FX, conAlfa } from '../services/effects-prefs';
+import { useCountUp } from '../hooks/useCountUp';
+import { useTilt } from '../hooks/useTilt';
+import type { Paleta } from '../constants/theme';
 import { BotonSilencio } from './BotonSilencio';
 import { sameTankCard } from './memo-compare';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -41,8 +45,10 @@ function sujetoDelTanque(id: string): string | null {
 }
 
 function TankGaugeCardBase({ tank, frozen = false, still = false, plantId }: Props) {
-  const { t } = useTheme();
+  const { t, nombre, fx } = useTheme();
   const styles = useStyles();
+  const p = FX[fx];
+  const tilt = useTilt(p.inclinacion);
   const reducedMotion = useReducedMotion();
   // percentage llega null hasta que la planta confirme la capacidad real del tanque;
   // en ese caso NO se dibuja % de llenado (sería inventado), solo nivel y volumen reales.
@@ -71,6 +77,8 @@ function TankGaugeCardBase({ tank, frozen = false, still = false, plantId }: Pro
   const autonomia = tankAutonomyText(tank.autonomy, frozen);
   const autonomiaBaja = !frozen && isAutonomyLow(tank.autonomy);
   const sujeto = sujetoDelTanque(tank.id);
+  // Congelado no cuenta: el dato es viejo y no debe «moverse».
+  const pctMostrado = Math.round(useCountUp(pctReal ?? 0, frozen ? 0 : p.conteoMs));
   const [fillAnim] = useState(() => new Animated.Value(0));
   /** Último valor al que se llevó la barra: permite saltarse los tweens imperceptibles. */
   const shownPct = useRef<number | null>(null);
@@ -113,7 +121,16 @@ function TankGaugeCardBase({ tank, frozen = false, still = false, plantId }: Pro
       : `${tank.name} al ${Math.round(pctReal as number)} %${fill.kind === 'overflow' ? ', rebosando' : ''}`;
 
   return (
-    <View style={[styles.card, outOfRange && styles.cardAnomaly, frozen && styles.cardFrozen]}>
+    <Animated.View
+      {...tilt.handlers}
+      style={[
+        styles.card,
+        outOfRange && styles.cardAnomaly,
+        frozen && styles.cardFrozen,
+        sombraFx(t, nombre, fx, outOfRange),
+        tilt.style,
+      ]}
+    >
       <Animated.View pointerEvents="none" style={[styles.flash, { opacity: flash }]} />
       <View style={styles.row}>
         {/* Tanque: el agua sube hasta el % real (tope 100). Sin capacidad confirmada, vacío y punteado. */}
@@ -134,6 +151,7 @@ function TankGaugeCardBase({ tank, frozen = false, still = false, plantId }: Pro
           ) : (
             <Ionicons name="help" size={22} color={t.integracion} style={styles.tankHelp} />
           )}
+          {p.cilindro && <SombraCilindro t={t} />}
           {tank.levelOpMax !== null && fill.kind !== 'unconfirmed' && (
             <View style={styles.maxMark} />
           )}
@@ -159,7 +177,7 @@ function TankGaugeCardBase({ tank, frozen = false, still = false, plantId }: Pro
           ) : (
             // El número es el REAL, sin recortar: si marca 106 % hay que verlo, no esconderlo.
             <Text style={[styles.big, outOfRange && { color: t.criticoTexto }]}>
-              {Math.round(pctReal as number)}
+              {pctMostrado}
               <Text style={styles.unit}> %</Text>
             </Text>
           )}
@@ -220,8 +238,27 @@ function TankGaugeCardBase({ tank, frozen = false, still = false, plantId }: Pro
           />
         )}
       </View>
-    </View>
+    </Animated.View>
   );
+}
+
+/**
+ * Sombreado de cilindro sobre el tanque: bordes oscuros y una franja clara a la izquierda del
+ * centro, para que el tanque se lea redondo. Solo web (lo pide `FX[nivel].cilindro`, que en Android
+ * siempre es falso); no captura toques ni lo lee el lector de pantalla.
+ */
+function SombraCilindro({ t }: { t: Paleta }) {
+  if (Platform.OS !== 'web') return null;
+  const borde = conAlfa(t.fxCilindro, 0.45);
+  return createElement('div', {
+    'aria-hidden': true,
+    style: {
+      position: 'absolute',
+      inset: 0,
+      pointerEvents: 'none',
+      background: `linear-gradient(90deg, ${borde} 0%, ${conAlfa(t.fxBrillo, 0.22)} 32%, transparent 55%, ${borde} 100%)`,
+    },
+  });
 }
 
 /** Memo con comparación POR VALOR — ver `memo-compare.ts`. */
