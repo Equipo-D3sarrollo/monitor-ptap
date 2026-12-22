@@ -86,10 +86,10 @@ export function conAlfa(hex: string, alfa: number): string {
 }
 
 /**
- * Experiencia del tablero: `inmersiva` (tarjetas grandes con efectos) u `operacional` (tablero
+ * Experiencia del tablero: `inmersiva` (gemelo de la planta, vidrio y luz) u `operacional` (tablero
  * compacto tipo SCADA: alarmas, diagrama de proceso y tiras de señal). Se elige aparte del tema y
- * se guarda igual. Sin valor guardado: operacional en web y Android (la inmersiva nueva es la fase 3;
- * mientras tanto, elegirla muestra el operacional con un aviso).
+ * se guarda igual. Sin valor guardado: web inmersiva (gemelo 3D) y Android operacional; las dos se
+ * pueden elegir en ambas plataformas (en Android la inmersiva usa el gemelo en SVG).
  */
 export type Experiencia = 'inmersiva' | 'operacional';
 
@@ -99,7 +99,7 @@ export const OPCIONES_DE_EXPERIENCIA: { id: Experiencia; etiqueta: string; detal
   {
     id: 'inmersiva',
     etiqueta: 'Inmersiva',
-    detalle: 'En desarrollo: por ahora se ve el operacional.',
+    detalle: 'Gemelo de la planta, vidrio y luz (3D en web).',
   },
   {
     id: 'operacional',
@@ -108,6 +108,7 @@ export const OPCIONES_DE_EXPERIENCIA: { id: Experiencia; etiqueta: string; detal
   },
 ];
 
-export function leerExperiencia(raw: string | null | undefined): Experiencia {
-  return raw === 'inmersiva' ? raw : 'operacional';
+export function leerExperiencia(raw: string | null | undefined, plataforma: string): Experiencia {
+  if (raw === 'inmersiva' || raw === 'operacional') return raw;
+  return plataforma === 'web' ? 'inmersiva' : 'operacional';
 }

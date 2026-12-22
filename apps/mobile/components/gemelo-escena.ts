@@ -1,0 +1,537 @@
+/**
+ * Escena 3D del gemelo (solo web). Este módulo importa `three` y SOLO se carga con `import()` desde
+ * `GemeloPlanta.web.tsx`: queda en un trozo aparte del bundle web y nunca entra al de Android.
+ *
+ * Plataforma, tuberías con partículas (velocidad según el caudal real; quietas si es 0), balizas de
+ * instrumentos con el color de su estado, tanques de vidrio con el nivel real, anillos de mín/máx,
+ * luz en el agua, burbujas, espuma, ola en la superficie y, si pasa del máximo, derrame por el borde
+ * y anillo rojo que late. Cámara con paralaje del ratón.
+ */
+import * as THREE from 'three';
+
+export type EstadoBaliza = 'ok' | 'mal' | 'sin_dato';
+
+export interface DatosEscena {
+  /** Fracciones 0–1 de la altura (ver `nivelTanque`); null = sin máximo o sin lectura: sin agua. */
+  tanques: {
+    nivel: { agua: number; max: number; min: number | null; rebose: boolean } | null;
+    alarma: boolean;
+  }[];
+  balizas: { lado: 'inlet' | 'outlet'; estado: EstadoBaliza }[];
+  ritmoEntrada: number;
+  ritmoSalida: number;
+}
+
+export interface Escena {
+  actualizar(d: DatosEscena): void;
+  tema(oscuro: boolean): void;
+  animar(si: boolean): void;
+  mover(x: number, y: number): void;
+  /** Posición en px (sobre el canvas) de cada ancla: primero las balizas, luego los tanques. */
+  alCuadro(fn: (anclas: { x: number; y: number }[]) => void): void;
+  destruir(): void;
+}
+
+const FONDO_AGUA = 0.3;
+const ALTO_AGUA = 4.2;
+const DECK_X = 8.6;
+const COLOR = {
+  oscuro: {
+    ok: 0x3ddc97,
+    mal: 0xff5a61,
+    sin_dato: 0x7d8ea3,
+    deck: 0x0d1d33,
+    tubo: 0x29496f,
+    borde: 0x38d6ff,
+  },
+  claro: {
+    ok: 0x0b7a51,
+    mal: 0xc62d35,
+    sin_dato: 0x8a9bb0,
+    deck: 0xdfe6ee,
+    tubo: 0x9fb0c3,
+    borde: 0x0072a3,
+  },
+};
+
+/** Textura de luz en el agua (cáusticas) pintada una vez en un canvas. */
+function texturaCausticas(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d') as CanvasRenderingContext2D;
+  x.fillStyle = '#0a4fa8';
+  x.fillRect(0, 0, 256, 256);
+  x.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 140; k++) {
+    x.strokeStyle = `rgba(160,230,255,${0.05 + Math.random() * 0.12})`;
+    x.lineWidth = 1 + Math.random() * 2.5;
+    x.beginPath();
+    const x0 = Math.random() * 256;
+    const y0 = Math.random() * 256;
+    const r = () => Math.random() * 60 - 30;
+    x.moveTo(x0, y0);
+    x.bezierCurveTo(x0 + r(), y0 + r(), x0 + r(), y0 + r(), x0 + r() * 1.3, y0 + r() * 1.3);
+    x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 2);
+  return t;
+}
+
+/**
+ * Crea la escena sobre `canvas`. Lanza un error si el navegador no tiene WebGL (quien llama muestra
+ * entonces la versión SVG). La estructura (cuántos tanques y balizas) es fija: si cambia, se crea otra.
+ */
+export function crearEscena(
+  canvas: HTMLCanvasElement,
+  inicial: DatosEscena,
+  oscuro: boolean,
+): Escena {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  r.shadowMap.enabled = true;
+  r.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const S = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+  const hemi = new THREE.HemisphereLight(0x9fd8ff, 0x061022, 0.6);
+  S.add(hemi);
+  const foco = new THREE.SpotLight(0xffffff, 1.2, 60, 0.55, 0.6);
+  foco.position.set(6, 16, 10);
+  foco.castShadow = true;
+  foco.shadow.mapSize.set(1024, 1024);
+  S.add(foco);
+
+  const mDeck = new THREE.MeshStandardMaterial({ metalness: 0.3, roughness: 0.8 });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(18, 0.4, 7), mDeck);
+  deck.position.y = -0.2;
+  deck.receiveShadow = true;
+  S.add(deck);
+  // Filo luminoso de la plataforma: solo las aristas, no una tapa encima.
+  const mBorde = new THREE.LineBasicMaterial();
+  const borde = new THREE.LineSegments(new THREE.EdgesGeometry(deck.geometry), mBorde);
+  borde.position.copy(deck.position);
+  S.add(borde);
+  const mTubo = new THREE.MeshStandardMaterial({ metalness: 0.7, roughness: 0.3 });
+
+  // Tanques repartidos en el centro; el radio baja si hay varios.
+  const n = Math.max(1, inicial.tanques.length);
+  const R = n === 1 ? 2 : n === 2 ? 1.5 : 1.1;
+  const paso = 2 * R + 1;
+  const xs = Array.from({ length: inicial.tanques.length }, (_, j) => (j - (n - 1) / 2) * paso);
+  const izq = xs.length ? xs[0] - R : -1;
+  const der = xs.length ? xs[xs.length - 1] + R : 1;
+
+  const tuberia = (a: number, b: number) => {
+    if (b - a <= 0.05) return;
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, b - a, 24), mTubo);
+    p.rotation.z = Math.PI / 2;
+    p.position.set((a + b) / 2, 0.7, 0);
+    p.castShadow = true;
+    S.add(p);
+  };
+  tuberia(-DECK_X, izq);
+  tuberia(der, DECK_X);
+  for (let j = 0; j + 1 < xs.length; j++) tuberia(xs[j] + R, xs[j + 1] - R);
+
+  // Partículas en las tuberías de entrada y salida.
+  const flujo = (a: number, b: number) => {
+    const N = 36;
+    const g = new THREE.BufferGeometry();
+    const arr = new Float32Array(N * 3);
+    const fases = Array.from({ length: N }, () => Math.random());
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    const pts = new THREE.Points(
+      g,
+      new THREE.PointsMaterial({
+        color: 0xbff2ff,
+        size: 0.12,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      }),
+    );
+    S.add(pts);
+    return { a, b, fases, g, arr };
+  };
+  const flujos = [flujo(-DECK_X, izq), flujo(der, DECK_X)];
+
+  // Balizas: postes con cabeza luminosa, repartidas sobre su tubería.
+  const repartir = (cuantas: number, a: number, b: number) =>
+    Array.from({ length: cuantas }, (_, k) => a + ((k + 0.5) / cuantas) * (b - a));
+  const entradas = inicial.balizas.filter((b) => b.lado === 'inlet').length;
+  const salidas = inicial.balizas.length - entradas;
+  const posBalizas = [
+    ...repartir(entradas, -DECK_X + 1, izq - 0.8),
+    ...repartir(salidas, der + 0.8, DECK_X - 1),
+  ];
+  const cabezas = posBalizas.map((x) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, 1.2);
+    const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 12), mTubo);
+    poste.position.y = 0.8;
+    g.add(poste);
+    const m = new THREE.MeshStandardMaterial({ emissiveIntensity: 0.9 });
+    const cabeza = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 32), m);
+    cabeza.rotation.x = Math.PI / 2;
+    cabeza.position.y = 1.7;
+    g.add(cabeza);
+    const luz = new THREE.PointLight(0xffffff, 0.8, 3);
+    luz.position.y = 1.8;
+    g.add(luz);
+    S.add(g);
+    return { m, luz };
+  });
+
+  // Tanques.
+  const caus = texturaCausticas();
+  const mVidrio = new THREE.MeshStandardMaterial({
+    color: 0xbfe6ff,
+    transparent: true,
+    roughness: 0.05,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const tanques = xs.map((x) => {
+    const vidrio = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 4.4, 72, 1, true), mVidrio);
+    vidrio.position.set(x, 2.4, 0);
+    S.add(vidrio);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.25, R + 0.35, 0.3, 72), mTubo);
+    base.position.set(x, 0.15, 0);
+    base.castShadow = true;
+    S.add(base);
+    const mAgua = new THREE.MeshStandardMaterial({
+      map: caus,
+      emissiveMap: caus,
+      emissive: 0x3a8fd8,
+      emissiveIntensity: 0.6,
+      transparent: true,
+      opacity: 0.8,
+    });
+    const agua = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.08, R - 0.08, 1, 72), mAgua);
+    agua.position.x = x;
+    S.add(agua);
+    const sg = new THREE.RingGeometry(0.01, R - 0.1, 72, 10);
+    sg.rotateX(-Math.PI / 2);
+    const sg0 = Float32Array.from(sg.attributes.position.array);
+    const sup = new THREE.Mesh(
+      sg,
+      new THREE.MeshStandardMaterial({
+        color: 0x7fe0ff,
+        emissive: 0x38d6ff,
+        emissiveIntensity: 0.4,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+      }),
+    );
+    sup.position.x = x;
+    S.add(sup);
+    const espuma = new THREE.Mesh(
+      new THREE.TorusGeometry(R - 0.12, 0.09, 10, 96),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.55,
+        roughness: 0.6,
+      }),
+    );
+    espuma.rotation.x = Math.PI / 2;
+    espuma.position.x = x;
+    S.add(espuma);
+    const anillo = (color: number, grueso: number, radio: number) => {
+      const m = new THREE.Mesh(
+        new THREE.TorusGeometry(radio, grueso, 8, 96),
+        new THREE.MeshBasicMaterial({ color, transparent: true }),
+      );
+      m.rotation.x = Math.PI / 2;
+      m.position.x = x;
+      S.add(m);
+      return m;
+    };
+    const anilloMax = anillo(0xf5c462, 0.035, R + 0.06);
+    const anilloMin = anillo(0xf5c462, 0.035, R + 0.06);
+    const aviso = anillo(0xff5a61, 0.07, R + 0.15);
+    aviso.position.y = 4.6;
+    const alarma = new THREE.PointLight(0xff5a61, 1.5, 12);
+    alarma.position.set(x, 5.2, 0);
+    S.add(alarma);
+
+    const NB = 60;
+    const bg = new THREE.BufferGeometry();
+    const barr = new Float32Array(NB * 3);
+    bg.setAttribute('position', new THREE.BufferAttribute(barr, 3));
+    const burbujas = Array.from({ length: NB }, () => {
+      const a = Math.random() * 6.28;
+      const rr = Math.random() * (R - 0.25);
+      return [Math.cos(a) * rr, Math.sin(a) * rr, Math.random(), 0.5 + Math.random()];
+    });
+    const pBurbujas = new THREE.Points(
+      bg,
+      new THREE.PointsMaterial({
+        color: 0xe8fbff,
+        size: 0.14,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      }),
+    );
+    S.add(pBurbujas);
+
+    const NS = 110;
+    const dg = new THREE.BufferGeometry();
+    const darr = new Float32Array(NS * 3);
+    dg.setAttribute('position', new THREE.BufferAttribute(darr, 3));
+    const gotas = Array.from({ length: NS }, (_, k) => [
+      (k / NS) * 6.28 + Math.random() * 0.1,
+      Math.random(),
+      0.6 + Math.random() * 0.8,
+    ]);
+    const derrame = new THREE.Points(
+      dg,
+      new THREE.PointsMaterial({
+        color: 0x9fe4ff,
+        size: 0.1,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+      }),
+    );
+    S.add(derrame);
+
+    return {
+      x,
+      mAgua,
+      agua,
+      sg,
+      sg0,
+      sup,
+      espuma,
+      anilloMax,
+      anilloMin,
+      aviso,
+      alarma,
+      pBurbujas,
+      burbujas,
+      barr,
+      bg,
+      derrame,
+      gotas,
+      darr,
+      dg,
+      sup0: FONDO_AGUA,
+    };
+  });
+
+  let datos = inicial;
+  let t = 0;
+  let mx = 0;
+  let my = 0;
+  let animando = false;
+  let raf = 0;
+  let ultimo = 0;
+  let alCuadro: ((a: { x: number; y: number }[]) => void) | null = null;
+  const v = new THREE.Vector3();
+
+  const aplicarDatos = () => {
+    const c = colores();
+    datos.balizas.forEach((b, k) => {
+      const cab = cabezas[k];
+      if (!cab) return;
+      cab.m.color.set(c[b.estado]);
+      cab.m.emissive.set(c[b.estado]);
+      cab.luz.color.set(c[b.estado]);
+    });
+    tanques.forEach((k, j) => {
+      const nv = datos.tanques[j]?.nivel ?? null;
+      const alto = nv ? Math.max(0.02, ALTO_AGUA * nv.agua) : 0;
+      k.agua.visible = k.sup.visible = k.espuma.visible = k.pBurbujas.visible = !!nv && alto > 0.02;
+      k.agua.scale.y = alto;
+      k.agua.position.y = FONDO_AGUA + alto / 2;
+      k.sup0 = FONDO_AGUA + alto;
+      k.anilloMax.visible = !!nv;
+      if (nv) k.anilloMax.position.y = FONDO_AGUA + ALTO_AGUA * nv.max;
+      k.anilloMin.visible = !!nv && nv.min !== null;
+      if (nv && nv.min !== null) k.anilloMin.position.y = FONDO_AGUA + ALTO_AGUA * nv.min;
+      const rebose = !!nv?.rebose;
+      k.aviso.visible = k.derrame.visible = rebose;
+      k.alarma.visible = rebose || !!datos.tanques[j]?.alarma;
+    });
+  };
+  let oscuroActual = oscuro;
+  const colores = () => (oscuroActual ? COLOR.oscuro : COLOR.claro);
+  const aplicarTema = () => {
+    const c = colores();
+    mDeck.color.set(c.deck);
+    mTubo.color.set(c.tubo);
+    mBorde.color.set(c.borde);
+    hemi.intensity = oscuroActual ? 0.6 : 1.1;
+    mVidrio.opacity = oscuroActual ? 0.16 : 0.28;
+    aplicarDatos();
+  };
+
+  const tamano = () => {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    r.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+  };
+
+  const cuadro = (dt: number) => {
+    t += dt;
+    cam.position.set(mx * 1.6, 6.2 - my * 1.2, 15 + (n > 2 ? 2 : 0));
+    cam.lookAt(0, 2.1, 0);
+    const pulso = animando ? 0.5 + 0.5 * Math.sin(t * 3.4) : 1;
+
+    datos.balizas.forEach((b, k) => {
+      const cab = cabezas[k];
+      if (cab) cab.m.emissiveIntensity = b.estado === 'mal' ? 0.4 + 0.8 * pulso : 0.9;
+    });
+    [datos.ritmoEntrada, datos.ritmoSalida].forEach((ritmo, i) => {
+      const f = flujos[i];
+      const largo = f.b - f.a;
+      f.fases.forEach((p, k) => {
+        if (ritmo > 0) f.fases[k] = (p + (dt * (0.5 + 2.5 * ritmo)) / Math.max(1, largo)) % 1;
+        f.arr[k * 3] = f.a + f.fases[k] * largo;
+        f.arr[k * 3 + 1] = 0.7 + 0.12 * Math.sin(k * 2.3);
+        f.arr[k * 3 + 2] = 0.12 * Math.cos(k * 1.7);
+      });
+      f.g.attributes.position.needsUpdate = true;
+    });
+
+    caus.offset.set(t * 0.03, t * 0.045);
+    tanques.forEach((k) => {
+      if (!k.agua.visible) return;
+      const pos = k.sg.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = k.sg0[i * 3];
+        const z = k.sg0[i * 3 + 2];
+        const d = Math.hypot(x, z);
+        pos.setY(
+          i,
+          0.09 * Math.sin(d * 3.2 - t * 3) +
+            0.04 * Math.sin(x * 2.6 + t * 2.2) +
+            0.03 * Math.cos(z * 3.1 - t * 1.6),
+        );
+      }
+      pos.needsUpdate = true;
+      k.sg.computeVertexNormals();
+      k.sup.position.y = k.sup0;
+      k.espuma.position.y = k.sup0 + 0.04 * Math.sin(t * 3);
+      k.espuma.scale.set(1 + 0.02 * Math.sin(t * 2.4), 1 + 0.02 * Math.cos(t * 2.1), 1);
+      k.mAgua.emissiveIntensity = 0.55 + 0.15 * Math.sin(t * 2.1);
+      const altoB = Math.max(0.1, k.sup0 - 0.45);
+      k.burbujas.forEach((b, i) => {
+        const ph = (b[2] + t * 0.18 * b[3]) % 1;
+        k.barr[i * 3] = k.x + b[0] + 0.05 * Math.sin(t * 3 + i);
+        k.barr[i * 3 + 1] = 0.45 + ph * altoB;
+        k.barr[i * 3 + 2] = b[1];
+      });
+      k.bg.attributes.position.needsUpdate = true;
+      if (k.derrame.visible) {
+        (k.aviso.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.65 * pulso;
+        k.aviso.position.y = Math.min(4.6, k.sup0 + 0.1);
+        k.alarma.intensity = 0.6 + 1.6 * pulso;
+        k.gotas.forEach((q, i) => {
+          const ph = (q[1] + t * 0.55 * q[2]) % 1;
+          const r0 = R + 0.02 + ph * 0.35;
+          k.darr[i * 3] = k.x + Math.cos(q[0]) * r0;
+          k.darr[i * 3 + 1] = k.sup0 + 0.05 - ph * ph * k.sup0;
+          k.darr[i * 3 + 2] = Math.sin(q[0]) * r0;
+        });
+        k.dg.attributes.position.needsUpdate = true;
+      }
+    });
+
+    r.render(S, cam);
+    if (alCuadro) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const proy = (x: number, y: number, z: number) => {
+        v.set(x, y, z).project(cam);
+        return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+      };
+      // Alturas alternas: dos instrumentos vecinos no se tapan las etiquetas.
+      alCuadro([
+        ...posBalizas.map((x, k) => proy(x, k % 2 ? 3.4 : 2.1, 1.2)),
+        ...xs.map((x) => proy(x, 5, 0)),
+      ]);
+    }
+  };
+
+  const bucle = (ahora: number) => {
+    raf = 0;
+    if (!animando || document.hidden) return;
+    const dt = ultimo ? Math.min(0.05, (ahora - ultimo) / 1000) : 1 / 60;
+    ultimo = ahora;
+    cuadro(dt);
+    raf = requestAnimationFrame(bucle);
+  };
+  const arrancar = () => {
+    if (animando && !raf && !document.hidden) {
+      ultimo = 0;
+      raf = requestAnimationFrame(bucle);
+    }
+  };
+  // Pestaña oculta: se para el bucle; al volver, sigue.
+  const visibilidad = () => (document.hidden ? (cancelAnimationFrame(raf), (raf = 0)) : arrancar());
+  document.addEventListener('visibilitychange', visibilidad);
+  const ro = new ResizeObserver(() => {
+    tamano();
+    if (!animando) cuadro(0);
+  });
+  ro.observe(canvas);
+
+  tamano();
+  aplicarTema();
+  cuadro(0);
+
+  return {
+    actualizar(d) {
+      datos = d;
+      aplicarDatos();
+      if (!animando) cuadro(0);
+    },
+    tema(o) {
+      oscuroActual = o;
+      aplicarTema();
+      if (!animando) cuadro(0);
+    },
+    animar(si) {
+      animando = si;
+      if (si) arrancar();
+      else {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        mx = my = 0;
+        cuadro(0);
+      }
+    },
+    mover(x, y) {
+      // Sin animación (Reducido o «reducir movimiento») la cámara no se mueve.
+      if (!animando) return;
+      mx = x;
+      my = y;
+    },
+    alCuadro(fn) {
+      alCuadro = fn;
+      cuadro(0);
+    },
+    destruir() {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', visibilidad);
+      ro.disconnect();
+      S.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+        (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => x.dispose());
+      });
+      caus.dispose();
+      r.dispose();
+    },
+  };
+}

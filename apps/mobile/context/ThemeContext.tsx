@@ -74,7 +74,7 @@ const OSCURO: TemaContexto = {
   setEfectos: () => {},
   fx: 'reducido',
   animarAgua: false,
-  experiencia: leerExperiencia(null),
+  experiencia: leerExperiencia(null, Platform.OS),
   setExperiencia: () => {},
 };
 
@@ -110,7 +110,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     void guardarEfectos(n, Platform.OS);
   }, []);
   const [experiencia, setExp] = useState<Experiencia>(
-    () => experienciaSincrona(Platform.OS) ?? leerExperiencia(null),
+    () => experienciaSincrona(Platform.OS) ?? leerExperiencia(null, Platform.OS),
   );
   // Android: AsyncStorage es asíncrono; mientras tanto se pintan los valores por defecto.
   useEffect(() => {

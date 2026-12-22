@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Colors from '../constants/colors';
 import { TEMAS, type NombreTema, type Paleta } from '../constants/theme';
+import { INMERSIVO } from '../constants/inmersivo';
 
 /** Contraste WCAG 2.x entre dos colores #RRGGBB. */
 function contraste(a: string, b: string): number {
@@ -51,6 +52,24 @@ test('tema oscuro: es EXACTAMENTE la identidad de siempre (no se mueve un píxel
 
 test('temas: los dos tienen los mismos tokens, y los de color son #RRGGBB', () => {
   assert.deepEqual(Object.keys(TEMAS.claro).sort(), Object.keys(TEMAS.oscuro).sort());
+  for (const nombre of ['oscuro', 'claro'] as NombreTema[]) {
+    test(`tema ${nombre}: el texto se lee sobre el vidrio de la experiencia inmersiva (≥ 4,5:1)`, () => {
+      const t = TEMAS[nombre];
+      const fondo = INMERSIVO[nombre].vidrioSolido;
+      for (const fg of [
+        'texto',
+        'textoSec',
+        'criticoTexto',
+        'enVivo',
+        'alerta',
+        'enlace',
+      ] as const) {
+        const r = contraste(t[fg], fondo);
+        assert.ok(r >= 4.5, `${nombre}: ${fg} sobre vidrio = ${r.toFixed(2)}`);
+      }
+    });
+  }
+
   for (const nombre of ['oscuro', 'claro'] as NombreTema[]) {
     for (const [k, v] of Object.entries(TEMAS[nombre])) {
       if (k === 'velo' || k.startsWith('destello')) continue;

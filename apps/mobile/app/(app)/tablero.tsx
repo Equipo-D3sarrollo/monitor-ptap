@@ -23,6 +23,8 @@ import { ConnectionBanner } from '../../components/ConnectionBanner';
 import { AppUpdateBanner } from '../../components/AppUpdateBanner';
 import { DashboardActions } from '../../components/DashboardWorkspace';
 import { TableroOperacional } from '../../components/TableroOperacional';
+import { FondoInmersivo } from '../../components/PanelVidrio';
+import { INMERSIVO } from '../../constants/inmersivo';
 import { registrarSnapshot } from '../../services/session-trend';
 import { DashboardSkeleton } from '../../components/Skeleton';
 import { OfflineNotice } from '../../components/OfflineNotice';
@@ -35,7 +37,8 @@ import { estilosConTema, useTheme } from '../../context/ThemeContext';
 
 export default function TableroScreen() {
   // La inmersiva nueva es la fase 3: mientras tanto se muestra SIEMPRE el operacional.
-  const { t, animarAgua, experiencia } = useTheme();
+  const { t, nombre, animarAgua, experiencia } = useTheme();
+  const inmersiva = experiencia === 'inmersiva';
   const styles = useStyles();
   const { selectedPlant } = usePlant();
   const { hasPermission } = useAuth();
@@ -141,7 +144,11 @@ export default function TableroScreen() {
   );
 
   const screen = (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <SafeAreaView
+      style={[styles.safe, inmersiva && { backgroundColor: INMERSIVO[nombre].fondo }]}
+      edges={['bottom']}
+    >
+      {inmersiva && <FondoInmersivo />}
       <ConnectionBanner
         apiReachable={apiReachable}
         bridgeStatus={snapshot?.bridgeStatus}
@@ -255,11 +262,6 @@ export default function TableroScreen() {
           </View>
         ) : (
           <>
-            {experiencia === 'inmersiva' && (
-              <Text style={styles.avisoInmersiva}>
-                Vista inmersiva en desarrollo: por ahora se muestra la operacional.
-              </Text>
-            )}
             <TableroOperacional
               plantId={selectedPlant.id}
               entries={signals}
@@ -267,6 +269,7 @@ export default function TableroScreen() {
               summary={summary}
               frozen={frozen}
               animar={animarAgua && !!status?.online && !frozen}
+              inmersiva={inmersiva}
             />
             {tanquesExternos}
           </>
@@ -324,12 +327,6 @@ const useStyles = estilosConTema((t) => ({
     fontVariant: ['tabular-nums'],
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
-  avisoInmersiva: {
-    fontFamily: Fonts.regular,
-    fontSize: 12,
-    color: t.textoSec,
-    marginBottom: 8,
-  },
   tankSectionTitle: {
     fontFamily: Fonts.semibold,
     fontSize: 16,

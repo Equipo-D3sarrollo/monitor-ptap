@@ -7,7 +7,8 @@ import type { Paleta } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { conAlfa } from '../services/effects-prefs';
 import { estadoSenal } from '../services/card-look';
-import { abreviaturaCalidad, directionFor, ladoDe, nombreCalidad } from '../services/signal-kind';
+import { abreviaturaCalidad, ladoDe, nombreCalidad } from '../services/signal-kind';
+import { instrumentos, nivelTanque, type Instrumento } from '../services/gemelo';
 import Ionicons from './AppIcon';
 import type { TankView } from '../services/tanks';
 import { formatUnit } from '../services/units';
@@ -41,27 +42,8 @@ function medidas(filas: number) {
 }
 type Medidas = ReturnType<typeof medidas>;
 
-const ES_INSTRUMENTO = /(Flow|Pressure)\d*$/;
 const fmt = (n: number) =>
   n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-interface Instrumento {
-  key: string;
-  s: SignalDto;
-  tag: string;
-  num: string;
-}
-
-function instrumentos(entries: [string, SignalDto][], dir: 'inlet' | 'outlet'): Instrumento[] {
-  return entries
-    .filter(([k]) => directionFor(k) === dir && ES_INSTRUMENTO.test(k))
-    .map(([key, s]) => ({
-      key,
-      s,
-      tag: key.includes('Flow') ? 'FIT' : 'PIT',
-      num: `${dir === 'inlet' ? 'E' : 'S'}${/\d+$/.exec(key)?.[0] ?? '1'}`,
-    }));
-}
 
 /** Textos del recuadro de un instrumento. En compacto no va el rango (lo muestran las tiras). */
 function textosInstrumento(i: Instrumento, compacto: boolean) {
@@ -100,15 +82,14 @@ function anchoColumna(lista: Instrumento[], compacto: boolean): number {
 
 /** Altura del agua y líneas del tanque. Sin máximo confirmado no se dibuja agua (sería inventada). */
 function geometriaTanque(tank: TankView, bot: number) {
-  const max = tank.levelOpMax;
-  if (max === null || tank.levelM === null) return null;
-  const escala = max * 1.25; // el máximo queda al 80 % de la altura: se ve si lo pasa
-  const y = (v: number) => bot - Math.min(1, Math.max(0, v / escala)) * (bot - TOP);
+  const n = nivelTanque(tank);
+  if (!n) return null;
+  const y = (f: number) => bot - f * (bot - TOP);
   return {
-    agua: y(tank.levelM),
-    max: y(max),
-    min: tank.levelOpMin !== null ? y(tank.levelOpMin) : null,
-    rebose: tank.levelM > max,
+    agua: y(n.agua),
+    max: y(n.max),
+    min: n.min !== null ? y(n.min) : null,
+    rebose: n.rebose,
   };
 }
 
@@ -255,7 +236,7 @@ export const DiagramaProceso = memo(function DiagramaProceso({
 });
 
 /** Calidad del agua bajo Entrada y Salida: chips que ajustan su ancho al texto. */
-function ChipsCalidad({
+export function ChipsCalidad({
   calidad,
   compacto,
 }: {
@@ -520,14 +501,18 @@ const BURBUJAS = [
 // Android anima con el driver nativo; en web no hay driver nativo y RN avisa si se pide.
 const NATIVO = Platform.OS !== 'web';
 
-/** Agua del tanque: relleno fijo según el nivel real; ola y burbujas solo si `animar`. */
-function Agua({
+/**
+ * Agua del tanque: relleno fijo según el nivel real; ola y burbujas solo si `animar`. También la usa
+ * el gemelo en SVG, que pinta su propio degradado debajo y pasa `fondo` transparente.
+ */
+export function Agua({
   left,
   top,
   width,
   height,
   animar,
   t,
+  fondo,
 }: {
   left: number;
   top: number;
@@ -535,6 +520,7 @@ function Agua({
   height: number;
   animar: boolean;
   t: Paleta;
+  fondo?: string;
 }) {
   const [fase] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -565,7 +551,7 @@ function Agua({
           top,
           width,
           height,
-          backgroundColor: conAlfa(t.agua, 0.55),
+          backgroundColor: fondo ?? conAlfa(t.agua, 0.55),
           borderTopColor: t.aguaSuperficie,
         },
       ]}

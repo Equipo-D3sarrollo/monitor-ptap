@@ -55,7 +55,8 @@ export interface TankFill {
  * nivel que dibujar. Por encima de 100 % es rebose: se dibuja lleno y se dice que rebosa.
  */
 export function tankFill(percentage: number | null): TankFill {
-  if (percentage === null || !Number.isFinite(percentage)) return { kind: 'unconfirmed', drawPct: null };
+  if (percentage === null || !Number.isFinite(percentage))
+    return { kind: 'unconfirmed', drawPct: null };
   if (percentage > 100) return { kind: 'overflow', drawPct: 100 };
   return { kind: 'normal', drawPct: Math.max(0, percentage) };
 }
@@ -165,10 +166,13 @@ export function anomalyBanner(
 export type EstadoSenal = 'ok' | 'bajo' | 'sobre' | 'fuera' | 'sin_dato';
 
 export function estadoSenal(s: SignalDto): { estado: EstadoSenal; texto: string } {
-  if (typeof s.value !== 'number' && typeof s.value !== 'boolean') return { estado: 'sin_dato', texto: 'Sin dato' };
+  if (typeof s.value !== 'number' && typeof s.value !== 'boolean')
+    return { estado: 'sin_dato', texto: 'Sin dato' };
   if (!isAnomalous(s)) return { estado: 'ok', texto: 'En rango' };
-  if (typeof s.value === 'number' && typeof s.opMin === 'number' && s.value < s.opMin) return { estado: 'bajo', texto: 'Bajo mín.' };
-  if (typeof s.value === 'number' && typeof s.opMax === 'number' && s.value > s.opMax) return { estado: 'sobre', texto: 'Sobre máx.' };
+  if (typeof s.value === 'number' && typeof s.opMin === 'number' && s.value < s.opMin)
+    return { estado: 'bajo', texto: 'Bajo mín.' };
+  if (typeof s.value === 'number' && typeof s.opMax === 'number' && s.value > s.opMax)
+    return { estado: 'sobre', texto: 'Sobre máx.' };
   return { estado: 'fuera', texto: 'Fuera de rango' };
 }
 
@@ -189,7 +193,8 @@ export function alarmasDe(entries: [string, SignalDto][], tanks: readonly TankVi
   }
   for (const tank of tanks) {
     const st = tankState(tank);
-    if (st === 'overflow') out.push(`${tank.name} sobre el máximo: posible rebose o error de lectura`);
+    if (st === 'overflow')
+      out.push(`${tank.name} sobre el máximo: posible rebose o error de lectura`);
     else if (st === 'out_of_range') out.push(`${tank.name} fuera de rango`);
   }
   return out;
@@ -207,4 +212,18 @@ export function shouldFlash(
   reduceMotion: boolean | null,
 ): boolean {
   return previous !== undefined && previous !== next && !frozen && reduceMotion === false;
+}
+
+const SIMBOLO: Record<EstadoSenal, string> = {
+  ok: '●',
+  bajo: '▼',
+  sobre: '▲',
+  fuera: '✕',
+  sin_dato: '?',
+};
+
+/** Estado en texto corto con símbolo (● En rango, ▼ Bajo mín., ▲ Sobre máx., ✕ Fuera de rango, ? Sin dato). */
+export function estadoCorto(s: SignalDto): string {
+  const { estado, texto } = estadoSenal(s);
+  return `${SIMBOLO[estado]} ${texto}`;
 }

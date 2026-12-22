@@ -5,6 +5,7 @@ import {
   AUTONOMIA_CRITICA_H,
   FRACCION_CRITICA,
   alarmasDe,
+  estadoCorto,
   anomalyBanner,
   estadoSenal,
   autonomyLook,
@@ -74,14 +75,20 @@ test('card-look: autonomía baja = bajo el 50 % o vaciándose con ≤ 1 h; una p
   assert.equal(isAutonomyLow(aut({ hoursTo50: 0, basis: 'proyeccion_24h' })), true);
   assert.equal(isAutonomyLow(aut({ hoursTo50: 0.2, hoursTo0: 1 })), true);
   assert.equal(isAutonomyLow(aut({ hoursTo50: 0.2, hoursTo0: 1.5 })), false);
-  assert.equal(isAutonomyLow(aut({ hoursTo50: 0.2, hoursTo0: 0.5, basis: 'proyeccion_24h' })), false);
+  assert.equal(
+    isAutonomyLow(aut({ hoursTo50: 0.2, hoursTo0: 0.5, basis: 'proyeccion_24h' })),
+    false,
+  );
   assert.equal(isAutonomyLow(null), false);
 });
 
 test('card-look: la proyección se rotula "Si cierras la entrada"; la cuenta atrás, "Autonomía"', () => {
   assert.equal(autonomyLook(aut({ basis: 'proyeccion_24h' }))?.label, 'Si cierras la entrada');
   assert.equal(autonomyLook(aut({}))?.label, 'Autonomía');
-  assert.equal(autonomyLook(aut({ hoursTo0: 15.97, hoursTo50: 7.97 }))?.texto, '15 h 58 min · 7 h 58 min al 50 %');
+  assert.equal(
+    autonomyLook(aut({ hoursTo0: 15.97, hoursTo50: 7.97 }))?.texto,
+    '15 h 58 min · 7 h 58 min al 50 %',
+  );
   assert.equal(autonomyLook(aut({ hoursTo0: null })), null);
 });
 
@@ -150,14 +157,24 @@ test('card-look: la franja dice cuál, su valor y el límite que rompe, y cuánt
     text: 'Caudal de salida fuera de rango: 62,27 L/s, máximo 3,00',
     more: 0,
   });
-  assert.deepEqual(anomalyBanner([['x', ok], ['inletPressure1', low], ['outletFlow1', out]]), {
-    text: 'Presión de entrada fuera de rango: 0,40 psi, mínimo 1,00',
-    more: 1,
-  });
+  assert.deepEqual(
+    anomalyBanner([
+      ['x', ok],
+      ['inletPressure1', low],
+      ['outletFlow1', out],
+    ]),
+    {
+      text: 'Presión de entrada fuera de rango: 0,40 psi, mínimo 1,00',
+      more: 1,
+    },
+  );
 });
 
 test('card-look: el estado de la tarjeta cambia al entrar en rango o quedarse sin dato, no con el valor', () => {
-  assert.equal(signalState(signal({ value: 2, opMax: 3 })), signalState(signal({ value: 2.5, opMax: 3 })));
+  assert.equal(
+    signalState(signal({ value: 2, opMax: 3 })),
+    signalState(signal({ value: 2.5, opMax: 3 })),
+  );
   assert.equal(signalState(signal({ value: 4, opMax: 3 })), 'out_of_range');
   assert.equal(signalState(signal({ value: null })), 'no_data');
 });
@@ -181,7 +198,9 @@ test('card-look: estado de la señal dice hacia qué lado se salió', () => {
 
 test('card-look: la franja de alarmas lista TODAS las señales fuera de rango y el rebose', () => {
   const tanks = tanksFromSnapshot({
-    signals: { tank1Level: { ...signal({ value: 27.87, unit: 'm', label: null }), opMin: 1, opMax: 1.98 } },
+    signals: {
+      tank1Level: { ...signal({ value: 27.87, unit: 'm', label: null }), opMin: 1, opMax: 1.98 },
+    },
   } as unknown as PlantSnapshotDto);
   const alarmas = alarmasDe(
     [
@@ -191,7 +210,15 @@ test('card-look: la franja de alarmas lista TODAS las señales fuera de rango y 
     ],
     tanks,
   );
-  assert.deepEqual(alarmas.slice(0, 2), ['Caudal de entrada 0,00 < mín 4,00', 'Caudal de salida 0,00 < mín 1,00']);
+  assert.deepEqual(alarmas.slice(0, 2), [
+    'Caudal de entrada 0,00 < mín 4,00',
+    'Caudal de salida 0,00 < mín 1,00',
+  ]);
   assert.match(alarmas[2], /sobre el máximo: posible rebose/);
   assert.equal(alarmas.length, 3);
+});
+
+test('estadoCorto: símbolo + texto, sin depender solo del color', () => {
+  assert.equal(estadoCorto({ value: 0, opMin: 4 } as never), '▼ Bajo mín.');
+  assert.equal(estadoCorto({ value: null } as never), '? Sin dato');
 });

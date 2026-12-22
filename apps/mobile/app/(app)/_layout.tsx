@@ -15,6 +15,7 @@ import {
   Platform,
 } from 'react-native';
 import Ionicons from '../../components/AppIcon';
+import { LogoAquora } from '../../components/LogoAquora';
 import { Fonts, usePoppins } from '../../constants/fonts';
 import { useAuth } from '../../context/AuthContext';
 import { usePlant } from '../../context/PlantContext';
@@ -84,6 +85,7 @@ function HeaderTitle() {
   const styles = useStyles();
   const { selectedPlant } = usePlant();
   const wide = useWindowDimensions().width >= 700;
+  const { experiencia } = useTheme();
   return (
     <View
       style={styles.titleRow}
@@ -91,7 +93,11 @@ function HeaderTitle() {
       accessibilityRole="header"
       accessibilityLabel={`Aquora, planta ${selectedPlant.name}`}
     >
-      <Text style={styles.titleBrand}>Aquora</Text>
+      {experiencia === 'inmersiva' ? (
+        <LogoAquora compacto={!wide} />
+      ) : (
+        <Text style={styles.titleBrand}>Aquora</Text>
+      )}
       {wide && (
         <Text style={styles.titlePlant} numberOfLines={1}>
           · {selectedPlant.name}
@@ -246,45 +252,44 @@ function MenuModal({
               <Text style={styles.drawerSubtitle}>{user?.plant ?? 'Sistema de Monitoreo'}</Text>
             </View>
 
-            <Text style={styles.drawerSection}>{mode === 'navigation' ? 'Navegación' : 'Cuenta'}</Text>
-            {mode === 'navigation' && navigationItems(hasPermission).map((item) => {
-              const selected = pathname === item.path.replace('/(app)', '');
-              return (
-                <Pressable
-                  key={item.path}
-                  accessibilityRole="button"
-                  accessibilityLabel={item.name}
-                  accessibilityState={{ selected }}
-                  aria-pressed={selected}
-                  onPress={() => {
-                    onClose();
-                    router.push(item.path);
-                  }}
-                  style={({ pressed }) => [
-                    styles.drawerItem,
-                    selected && styles.drawerItemSelected,
-                    pressed && { opacity: 0.75 },
-                  ]}
-                >
-                  <Ionicons
-                    name={item.icon}
-                    size={20}
-                    color={selected ? t.enlace : t.textoSec}
-                  />
-                  <Text style={[styles.drawerItemText, selected && { color: t.enlace }]}>
-                    {item.name}
-                  </Text>
-                  {item.path === '/(app)/usuarios' && pendingCount > 0 && (
-                    <View style={styles.pendingPill}>
-                      <Text style={styles.pendingPillText}>
-                        {pendingCount > 9 ? '9+' : pendingCount} pendiente
-                        {pendingCount === 1 ? '' : 's'}
-                      </Text>
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
+            <Text style={styles.drawerSection}>
+              {mode === 'navigation' ? 'Navegación' : 'Cuenta'}
+            </Text>
+            {mode === 'navigation' &&
+              navigationItems(hasPermission).map((item) => {
+                const selected = pathname === item.path.replace('/(app)', '');
+                return (
+                  <Pressable
+                    key={item.path}
+                    accessibilityRole="button"
+                    accessibilityLabel={item.name}
+                    accessibilityState={{ selected }}
+                    aria-pressed={selected}
+                    onPress={() => {
+                      onClose();
+                      router.push(item.path);
+                    }}
+                    style={({ pressed }) => [
+                      styles.drawerItem,
+                      selected && styles.drawerItemSelected,
+                      pressed && { opacity: 0.75 },
+                    ]}
+                  >
+                    <Ionicons name={item.icon} size={20} color={selected ? t.enlace : t.textoSec} />
+                    <Text style={[styles.drawerItemText, selected && { color: t.enlace }]}>
+                      {item.name}
+                    </Text>
+                    {item.path === '/(app)/usuarios' && pendingCount > 0 && (
+                      <View style={styles.pendingPill}>
+                        <Text style={styles.pendingPillText}>
+                          {pendingCount > 9 ? '9+' : pendingCount} pendiente
+                          {pendingCount === 1 ? '' : 's'}
+                        </Text>
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
             {mode === 'account' && (
               <>
                 <Pressable
@@ -387,7 +392,12 @@ export default function AppLayout() {
   if (isLoading || (Platform.OS !== 'web' && !fontsLoaded && !fontError)) {
     return (
       <View
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.fondo }}
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: t.fondo,
+        }}
       >
         <ActivityIndicator size="large" color={t.marca} />
       </View>
@@ -409,7 +419,9 @@ export default function AppLayout() {
       {/* Montado solo mientras está abierto: un `<Modal visible={false}>` monta igual su subárbol,
           y con él un segundo observador de `usePendingUsers` que re-renderizaba el cajón cerrado
           cada 60 s. El badge del botón de menú sigue vivo por su cuenta. */}
-      {menuMode && <MenuModal visible onClose={() => setMenuMode(null)} user={user} mode={menuMode} />}
+      {menuMode && (
+        <MenuModal visible onClose={() => setMenuMode(null)} user={user} mode={menuMode} />
+      )}
       <Tabs
         screenLayout={renderMainScene}
         screenOptions={{

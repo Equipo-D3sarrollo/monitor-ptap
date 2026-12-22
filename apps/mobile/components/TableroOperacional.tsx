@@ -1,14 +1,19 @@
-import { memo, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import type { SignalDto } from '@ptap/shared';
 import Ionicons from './AppIcon';
 import { DashboardWorkspace, RecentActivity } from './DashboardWorkspace';
-import { DiagramaProceso } from './DiagramaProceso';
+import { ChipsCalidad, DiagramaProceso } from './DiagramaProceso';
+import { GemeloPlanta } from './GemeloPlanta';
+import { PanelVidrio } from './PanelVidrio';
+import { DEGRADADO_MEDIDOR, INMERSIVO } from '../constants/inmersivo';
+import { useCountUp } from '../hooks/useCountUp';
+import { FX } from '../services/effects-prefs';
 import { Fonts } from '../constants/fonts';
 import type { Paleta } from '../constants/theme';
 import { anilloFoco, enfocado, estilosConTema, useTheme } from '../context/ThemeContext';
-import { alarmasDe, estadoSenal, type EstadoSenal } from '../services/card-look';
+import { alarmasDe, estadoCorto, estadoSenal, type EstadoSenal } from '../services/card-look';
 import { escala, muestras, rutaTendencia, sinCambios, yDe } from '../services/session-trend';
 import type { DashboardSummary } from '../services/signal-groups';
 import type { TankView } from '../services/tanks';
@@ -19,12 +24,17 @@ import { formatUnit } from '../services/units';
  * Tablero compacto de planta, experiencia operacional: alarmas → proceso + actividad → tiras de
  * señal. Cada señal aparece UNA vez; la tabla completa con búsqueda y filtros sigue disponible
  * detrás de «Ver todas las lecturas».
+ *
+ * `inmersiva`: MISMA estructura y datos, otra presentación: paneles de vidrio, gemelo de la planta
+ * (3D en web, SVG en Android) en lugar del diagrama, hasta 5 tiras por fila con el nombre en 2
+ * líneas y el estado en texto, números que cuentan al cargar y gráficas con degradado.
  */
 
 const fmt = (n: number) =>
   n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ANCHO_ESCRITORIO = 1024;
 const POR_FILA = 6;
+const POR_FILA_INMERSIVA = 5;
 const LADOS = [
   ['inlet', 'Entrada'],
   ['outlet', 'Salida'],
@@ -38,6 +48,7 @@ export const TableroOperacional = memo(function TableroOperacional({
   summary,
   frozen,
   animar,
+  inmersiva = false,
 }: {
   plantId: string;
   entries: [string, SignalDto][];
@@ -45,8 +56,12 @@ export const TableroOperacional = memo(function TableroOperacional({
   summary: DashboardSummary;
   frozen: boolean;
   animar: boolean;
+  inmersiva?: boolean;
 }) {
-  const { t } = useTheme();
+  const { t, nombre } = useTheme();
+  const v = INMERSIVO[nombre];
+  const porFila = inmersiva ? POR_FILA_INMERSIVA : POR_FILA;
+  const Panel = inmersiva ? PanelVidrio : View;
   const styles = useStyles();
   const ancho = useWindowDimensions().width;
   const escritorio = ancho >= ANCHO_ESCRITORIO;
@@ -78,18 +93,32 @@ export const TableroOperacional = memo(function TableroOperacional({
     <View style={styles.raiz}>
       {alarmas.length > 0 && (
         <View
-          style={styles.franja}
+          style={[
+            styles.franja,
+            inmersiva && {
+              backgroundColor: v.alertaFondo,
+              borderColor: v.alertaLinea,
+              borderRadius: 14,
+            },
+          ]}
           accessibilityRole="summary"
           accessibilityLabel={`${alarmas.length} alarmas. ${alarmas.join('. ')}`}
         >
           <View style={styles.franjaBadge}>
-            <Ionicons name="close-circle" size={14} color={t.bannerTexto} />
-            <Text style={styles.franjaBadgeTexto}>
+            <Ionicons
+              name="close-circle"
+              size={14}
+              color={inmersiva ? t.criticoTexto : t.bannerTexto}
+            />
+            <Text style={[styles.franjaBadgeTexto, inmersiva && { color: t.criticoTexto }]}>
               {alarmas.length} {alarmas.length === 1 ? 'alarma' : 'alarmas'}
             </Text>
           </View>
           {/* Una línea; «Ver todas» la despliega. La lista completa va siempre en el label. */}
-          <Text style={styles.franjaTexto} numberOfLines={verAlarmas ? undefined : 1}>
+          <Text
+            style={[styles.franjaTexto, inmersiva && { color: t.texto }]}
+            numberOfLines={verAlarmas ? undefined : 1}
+          >
             {alarmas.join('   ·   ')}
           </Text>
           {alarmas.length > 1 && (
@@ -100,14 +129,16 @@ export const TableroOperacional = memo(function TableroOperacional({
               hitSlop={10}
               style={(estado) => [styles.franjaBoton, enfocado(estado) && anilloFoco(t)]}
             >
-              <Text style={styles.franjaBotonTexto}>{verAlarmas ? 'Ocultar' : 'Ver todas'}</Text>
+              <Text style={[styles.franjaBotonTexto, inmersiva && { color: t.enlace }]}>
+                {verAlarmas ? 'Ocultar' : 'Ver todas'}
+              </Text>
             </Pressable>
           )}
         </View>
       )}
 
       <View style={[styles.fila, escritorio && styles.filaEscritorio]}>
-        <View style={[styles.panel, styles.proceso]}>
+        <Panel style={[inmersiva ? styles.panelVidrio : styles.panel, styles.proceso]}>
           <View style={styles.panelCabecera}>
             <Text style={styles.panelTitulo} accessibilityRole="header">
               Proceso · {entries.length} señales · {tanks.length}{' '}
@@ -120,24 +151,36 @@ export const TableroOperacional = memo(function TableroOperacional({
               t={t}
             />
           </View>
-          <DiagramaProceso
-            entries={entries}
-            tanks={tanks}
-            animar={animar}
-            altoMax={escritorio ? (hayCalidad ? 205 : 260) : undefined}
-          />
-        </View>
+          {inmersiva ? (
+            <>
+              <GemeloPlanta entries={entries} tanks={tanks} animar={animar} />
+              {hayCalidad && (
+                <ChipsCalidad
+                  calidad={entries.filter(([k]) => nombreCalidad(k) !== null)}
+                  compacto={!escritorio}
+                />
+              )}
+            </>
+          ) : (
+            <DiagramaProceso
+              entries={entries}
+              tanks={tanks}
+              animar={animar}
+              altoMax={escritorio ? (hayCalidad ? 205 : 260) : undefined}
+            />
+          )}
+        </Panel>
         {escritorio && actividad}
       </View>
 
       <View style={styles.grupos}>
         {grupos.map((g) => {
-          // Escritorio: hasta 6 tiras por fila; un grupo corto ocupa solo su parte de la fila.
-          const n = Math.min(POR_FILA, g.items.length);
+          // Escritorio: hasta 6 tiras por fila (5 en inmersiva); un grupo corto ocupa solo su parte.
+          const n = Math.min(porFila, g.items.length);
           return (
             <View
               key={g.id}
-              style={[styles.grupo, { width: escritorio ? `${(n / POR_FILA) * 100}%` : '100%' }]}
+              style={[styles.grupo, { width: escritorio ? `${(n / porFila) * 100}%` : '100%' }]}
             >
               <Text style={styles.grupoTitulo} accessibilityRole="header">
                 {g.titulo}
@@ -148,7 +191,13 @@ export const TableroOperacional = memo(function TableroOperacional({
                     key={key}
                     style={[styles.celda, { width: escritorio ? `${100 / n}%` : '50%' }]}
                   >
-                    <TiraSenal plantId={plantId} domainKey={key} s={s} frozen={frozen} />
+                    <TiraSenal
+                      plantId={plantId}
+                      domainKey={key}
+                      s={s}
+                      frozen={frozen}
+                      inmersiva={inmersiva}
+                    />
                   </View>
                 ))}
               </View>
@@ -244,13 +293,15 @@ function TiraSenal({
   domainKey,
   s,
   frozen,
+  inmersiva,
 }: {
   plantId: string;
   domainKey: string;
   s: SignalDto;
   frozen: boolean;
+  inmersiva: boolean;
 }) {
-  const { t } = useTheme();
+  const { t, fx } = useTheme();
   const styles = useStyles();
   const { estado, texto } = estadoSenal(s);
   const { icono, color } = aspecto(estado, t);
@@ -258,8 +309,10 @@ function TiraSenal({
   const unidad = formatUnit(s.unit);
   const nombre = s.label ?? domainKey;
   const numero = typeof s.value === 'number';
+  // Solo se muestra contando; el label accesible usa el valor real.
+  const contado = useCountUp(numero ? (s.value as number) : 0, inmersiva ? FX[fx].conteoMs : 0);
   const valor = numero
-    ? fmt(s.value as number)
+    ? fmt(contado)
     : typeof s.value === 'boolean'
       ? s.value
         ? 'Activo'
@@ -278,29 +331,56 @@ function TiraSenal({
     : plana && !esPresion
       ? 'sin cambios desde que abriste la app'
       : null;
+  const Caja = inmersiva ? PanelVidrio : View;
   return (
-    <View
-      style={styles.tira}
+    <Caja
+      {...(inmersiva ? { inclinable: true } : {})}
+      style={inmersiva ? styles.tiraVidrio : styles.tira}
       accessible
-      accessibilityLabel={`${nombre}: ${valor}${numero && unidad ? ` ${unidad}` : ''}, ${texto}. ${rango}${plana ? ', sin cambios desde que abriste la app' : ''}`}
+      accessibilityLabel={`${nombre}: ${numero ? fmt(s.value as number) : valor}${numero && unidad ? ` ${unidad}` : ''}, ${texto}. ${rango}${plana ? ', sin cambios desde que abriste la app' : ''}`}
     >
+      {inmersiva && (
+        // Nombre en su propia línea (hasta 2): así no se parte a mitad de palabra junto al valor.
+        <View style={styles.tiraLinea}>
+          <Ionicons name={icono} size={14} color={color} />
+          <Text style={styles.tiraNombre} numberOfLines={2}>
+            {sinLado(nombre)}
+          </Text>
+        </View>
+      )}
       <View style={styles.tiraLinea}>
-        <Ionicons name={icono} size={14} color={color} />
-        <Text style={styles.tiraNombre} numberOfLines={1}>
-          {abreviaturaCalidad(domainKey) ?? sinLado(nombre)}
-        </Text>
-        <Text style={[styles.tiraValor, mal && { color: t.criticoTexto }]} numberOfLines={1}>
+        {!inmersiva && (
+          <>
+            <Ionicons name={icono} size={14} color={color} />
+            <Text style={styles.tiraNombre} numberOfLines={1}>
+              {abreviaturaCalidad(domainKey) ?? sinLado(nombre)}
+            </Text>
+          </>
+        )}
+        <Text
+          style={[
+            styles.tiraValor,
+            inmersiva && styles.tiraValorGrande,
+            mal && { color: t.criticoTexto },
+          ]}
+          numberOfLines={1}
+        >
           {valor}
           {numero && unidad ? <Text style={styles.tiraUnidad}> {unidad}</Text> : null}
         </Text>
       </View>
+      {inmersiva && (
+        <Text style={[styles.tiraEstado, { color }]} numberOfLines={1}>
+          {estadoCorto(s)}
+        </Text>
+      )}
       {esPresion ? (
-        <Medidor v={s.value as number} t={t} />
+        <Medidor v={s.value as number} t={t} degradado={inmersiva} />
       ) : numero ? (
-        <Tendencia datos={datos} min={s.opMin} max={s.opMax} color={color} t={t} />
+        <Tendencia datos={datos} min={s.opMin} max={s.opMax} color={color} t={t} area={inmersiva} />
       ) : null}
       {pie && <Text style={styles.tiraPie}>{pie}</Text>}
-    </View>
+    </Caja>
   );
 }
 
@@ -311,13 +391,16 @@ function Tendencia({
   max,
   color,
   t,
+  area = false,
 }: {
   datos: readonly number[];
   min?: number;
   max?: number;
   color: string;
   t: Paleta;
+  area?: boolean;
 }) {
+  const id = `tend${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   // Todo igual (p. ej. 0,00 fijo): la línea iría pegada a un borde y no se vería; va al medio.
   if (datos.length > 0 && datos.every((v) => v === datos[0])) {
     return (
@@ -343,6 +426,20 @@ function Tendencia({
           fillOpacity={0.18}
         />
       )}
+      {area && datos.length > 1 && (
+        <>
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={color} stopOpacity={0.45} />
+              <Stop offset="1" stopColor={color} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d={`${rutaTendencia(datos, r, W, HT)} L${W} ${HT} L0 ${HT} Z`}
+            fill={`url(#${id})`}
+          />
+        </>
+      )}
       {datos.length > 0 ? (
         <Path d={rutaTendencia(datos, r, W, HT)} stroke={color} strokeWidth={1.8} fill="none" />
       ) : (
@@ -356,18 +453,32 @@ function Tendencia({
  * Medidor 0–120 psi: arco de fondo completo y arco lleno continuo desde 0 hasta el valor, con la
  * aguja saliendo del centro del arco. Fuera de escala queda en el tope.
  */
-function Medidor({ v, t }: { v: number; t: Paleta }) {
+function Medidor({ v, t, degradado = false }: { v: number; t: Paleta; degradado?: boolean }) {
+  const id = `med${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const f = Math.min(1, Math.max(0, v / 120));
   const a = Math.PI * (1 - f);
   const x = (r: number) => 50 + r * Math.cos(a);
   const y = (r: number) => 46 - r * Math.sin(a);
-  return (
-    <Svg width="100%" height={HT} viewBox="0 0 100 52">
+  const arco = (
+    <Svg
+      width={degradado ? undefined : '100%'}
+      height={degradado ? 32 : HT}
+      viewBox="0 0 100 52"
+      style={degradado ? { flex: 1 } : undefined}
+    >
+      {degradado && (
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={DEGRADADO_MEDIDOR[0]} />
+            <Stop offset="1" stopColor={DEGRADADO_MEDIDOR[1]} />
+          </LinearGradient>
+        </Defs>
+      )}
       <Path d="M10 46 A40 40 0 0 1 90 46" stroke={t.bordeSuave} strokeWidth={8} fill="none" />
       {f > 0 && (
         <Path
           d={`M10 46 A40 40 0 0 1 ${x(40).toFixed(2)} ${y(40).toFixed(2)}`}
-          stroke={t.aguaSuperficie}
+          stroke={degradado ? `url(#${id})` : t.aguaSuperficie}
           strokeWidth={8}
           fill="none"
         />
@@ -383,6 +494,16 @@ function Medidor({ v, t }: { v: number; t: Paleta }) {
       />
       <Circle cx={50} cy={46} r={3.5} fill={t.texto} />
     </Svg>
+  );
+  if (!degradado) return arco;
+  // Escala visible a los lados del arco (en el SVG quedaría ilegible a este tamaño).
+  const escalaTexto = { fontFamily: Fonts.regular, fontSize: 11, color: t.textoSec };
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4 }}>
+      <Text style={escalaTexto}>0</Text>
+      {arco}
+      <Text style={escalaTexto}>120</Text>
+    </View>
   );
 }
 
@@ -427,6 +548,7 @@ const useStyles = estilosConTema((t) => ({
     gap: 8,
   },
   proceso: { flex: 1, minWidth: 0 },
+  panelVidrio: { padding: 14, gap: 8 },
   panelCabecera: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -476,6 +598,9 @@ const useStyles = estilosConTema((t) => ({
     paddingVertical: 6,
     gap: 3,
   },
+  tiraVidrio: { flex: 1, paddingHorizontal: 10, paddingVertical: 8, gap: 3 },
+  tiraValorGrande: { fontSize: 20 },
+  tiraEstado: { fontFamily: Fonts.medium, fontSize: 11 },
   tiraLinea: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   tiraNombre: { flex: 1, minWidth: 0, fontFamily: Fonts.regular, fontSize: 12, color: t.textoSec },
   tiraValor: {

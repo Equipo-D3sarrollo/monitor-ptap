@@ -37,11 +37,11 @@ test('efectos: conAlfa convierte un token #RRGGBB', () => {
   assert.equal(conAlfa('#D32F2F', 0.5), 'rgba(211,47,47,0.5)');
 });
 
-test('experiencia: lo guardado manda; sin valor u otro valor, operacional', () => {
-  assert.equal(leerExperiencia('operacional'), 'operacional');
-  assert.equal(leerExperiencia('inmersiva'), 'inmersiva');
-  assert.equal(leerExperiencia(null), 'operacional');
-  assert.equal(leerExperiencia('otra'), 'operacional');
+test('experiencia: lo guardado manda; sin valor, web inmersiva y Android operacional', () => {
+  assert.equal(leerExperiencia('operacional', 'web'), 'operacional');
+  assert.equal(leerExperiencia('inmersiva', 'android'), 'inmersiva');
+  assert.equal(leerExperiencia(null, 'web'), 'inmersiva');
+  assert.equal(leerExperiencia('otra', 'android'), 'operacional');
 });
 
 test('agua: se anima salvo con «Reducido» o «reducir movimiento» (también en Android)', () => {

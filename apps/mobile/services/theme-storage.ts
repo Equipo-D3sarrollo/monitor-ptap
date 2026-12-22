@@ -72,8 +72,8 @@ export const guardarEfectos = (nivel: NivelEfectos, plataforma: string): Promise
 
 // Experiencia: también la usa Android, así que tiene lectura asíncrona como el tema.
 export const experienciaSincrona = (plataforma: string): Experiencia | undefined =>
-  leerSincrono(CLAVE_EXPERIENCIA, leerExperiencia, plataforma);
+  leerSincrono(CLAVE_EXPERIENCIA, (raw) => leerExperiencia(raw, plataforma), plataforma);
 export const cargarExperiencia = (plataforma: string): Promise<Experiencia> =>
-  cargar(CLAVE_EXPERIENCIA, leerExperiencia, plataforma);
+  cargar(CLAVE_EXPERIENCIA, (raw) => leerExperiencia(raw, plataforma), plataforma);
 export const guardarExperiencia = (e: Experiencia, plataforma: string): Promise<void> =>
   guardar(CLAVE_EXPERIENCIA, e, plataforma);
