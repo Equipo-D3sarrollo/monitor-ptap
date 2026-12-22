@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Colors from '../constants/colors';
 import { TEMAS, type NombreTema, type Paleta } from '../constants/theme';
-import { INMERSIVO } from '../constants/inmersivo';
+import { DEGRADADO_BOTON, INMERSIVO, LOGIN_INMERSIVO } from '../constants/inmersivo';
 
 /** Contraste WCAG 2.x entre dos colores #RRGGBB. */
 function contraste(a: string, b: string): number {
@@ -148,4 +148,27 @@ test('tema: el HTML de producción pinta los mismos fondos antes de cargar el JS
   const src = readFileSync(ruta, 'utf8');
   assert.ok(src.includes(`FONDO_OSCURO = '${TEMAS.oscuro.fondo}'`), 'fondo oscuro desincronizado');
   assert.ok(src.includes(`FONDO_CLARO = '${TEMAS.claro.fondo}'`), 'fondo claro desincronizado');
+});
+
+for (const nombre of ['oscuro', 'claro'] as NombreTema[]) {
+  test(`login inmersivo ${nombre}: el héroe se lee sobre todo el cielo (≥ 4,5:1)`, () => {
+    const t = TEMAS[nombre];
+    const L = LOGIN_INMERSIVO[nombre];
+    for (const fondo of L.cielo) {
+      for (const [k, c] of [
+        ['marca', L.marca],
+        ['texto', t.texto],
+        ['textoSec', t.textoSec],
+        ['enlace', t.enlace],
+        ['enVivo', t.enVivo],
+      ] as const) {
+        const r = contraste(c, fondo);
+        assert.ok(r >= 4.5, `${nombre}: ${k} sobre ${fondo} = ${r.toFixed(2)}`);
+      }
+    }
+  });
+}
+
+test('login inmersivo: «Ingresar» blanco sobre el degradado del botón (≥ 4,5:1)', () => {
+  for (const c of DEGRADADO_BOTON) assert.ok(contraste('#FFFFFF', c) >= 4.5, c);
 });

@@ -19,6 +19,13 @@ import { router } from 'expo-router';
 import { AppUpdateBanner } from '../../components/AppUpdateBanner';
 import { WaterBackground } from '../../components/WaterBackground';
 import { LogoRipples } from '../../components/LogoRipples';
+import { LogoAquora } from '../../components/LogoAquora';
+import { ThemeToggle } from '../../components/ThemeToggle';
+import { FondoLogin } from '../../components/FondoLogin';
+import { PanelVidrio } from '../../components/PanelVidrio';
+import { BrilloBoton, HeroInmersivo, SelectorExperiencia } from '../../components/LoginInmersivo';
+import { LOGIN_INMERSIVO } from '../../constants/inmersivo';
+import { PLANTS } from '../../context/PlantContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAuth } from '../../context/AuthContext';
 import { checkServerHealth } from '../../services/api';
@@ -37,7 +44,9 @@ const WIDE_BREAKPOINT = 900;
 const WIDE_WATER_LEVEL = 0.26;
 
 export default function LoginScreen() {
-  const { t } = useTheme();
+  const { t, nombre, experiencia, animarAgua } = useTheme();
+  // Experiencia guardada en el equipo (primera vez: web inmersiva, Android operacional).
+  const inmersiva = experiencia === 'inmersiva';
   const styles = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -126,9 +135,12 @@ export default function LoginScreen() {
 
   const form = (
     <View style={styles.form}>
-      <Text style={styles.title} accessibilityRole="header">
-        Ingresa a Aquora
-      </Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title} accessibilityRole="header">
+          Ingresa a Aquora
+        </Text>
+        <ThemeToggle color={t.texto} />
+      </View>
       <View style={styles.brandBar} accessible={false}>
         <View style={[styles.brandSeg, { flex: 55, backgroundColor: t.marca }]} />
         <View style={[styles.brandSeg, { flex: 30, backgroundColor: t.marcaVerde }]} />
@@ -220,9 +232,12 @@ export default function LoginScreen() {
           aria-disabled={isLoading}
           style={({ pressed }) => [
             styles.btnPrimary,
-            (pressed || isLoading) && { backgroundColor: t.accionPresionada },
+            inmersiva
+              ? [styles.btnInmersivo, (pressed || isLoading) && { opacity: 0.88 }]
+              : (pressed || isLoading) && { backgroundColor: t.accionPresionada },
           ]}
         >
+          {inmersiva && <BrilloBoton animar={animarAgua && !isLoading} />}
           {isLoading && <ActivityIndicator color={t.sobreAccion} />}
           <Text style={styles.btnPrimaryText}>{isLoading ? 'Ingresando…' : 'Ingresar'}</Text>
         </Pressable>
@@ -260,6 +275,8 @@ export default function LoginScreen() {
         Las cuentas nuevas son de consulta hasta que un administrador las apruebe.
       </Text>
 
+      <SelectorExperiencia />
+
       {/* En WEB ofrece descargar la app (mismo gesto que "crear cuenta nueva"); en la APK avisa
           si la instalada se quedó atrás. El propio componente decide cuál aplica y si mostrarse
           — aquí no hace falta ramificar por plataforma. */}
@@ -267,9 +284,7 @@ export default function LoginScreen() {
       <AppUpdateBanner modo="actualizacion" />
 
       <View style={styles.footer} accessible accessibilityLabel={serverLabel}>
-        <View
-          style={[styles.dot, { backgroundColor: serverUp ? t.enVivo : t.placeholder }]}
-        />
+        <View style={[styles.dot, { backgroundColor: serverUp ? t.enVivo : t.placeholder }]} />
         <Text style={styles.footerText}>
           {serverLabel}
           {version ? ` · v${version}` : ''}
@@ -277,6 +292,33 @@ export default function LoginScreen() {
       </View>
     </View>
   );
+
+  const servidor = { texto: serverLabel, enLinea: serverUp === true };
+  if (inmersiva) {
+    const cielo = LOGIN_INMERSIVO[nombre].cielo[1];
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: cielo }]} role="main">
+        <FondoLogin nivel={isWide ? 0.3 : 0.36} animar={animarAgua} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.flex}
+        >
+          <ScrollView
+            contentContainerStyle={isWide ? styles.inmWide : styles.inmNarrow}
+            keyboardShouldPersistTaps="handled"
+          >
+            <HeroInmersivo
+              grande={isWide}
+              animar={animarAgua}
+              servidor={servidor}
+              plantas={PLANTS.length}
+            />
+            <PanelVidrio style={isWide ? styles.cardWide : styles.cardNarrow}>{form}</PanelVidrio>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} role="main">
@@ -289,8 +331,12 @@ export default function LoginScreen() {
             {/* El logo y la frase se centran en la parte seca, por encima del agua. */}
             <View style={styles.wideWater}>
               <WaterBackground level={WIDE_WATER_LEVEL} />
-              <LogoRipples width={200} />
-              <Text style={styles.tagline}>Monitoreo de plantas de agua, en una sola pantalla.</Text>
+              <LogoRipples width={260} height={170}>
+                <LogoAquora escala={2} colores={{ texto: L.text, firma: L.textSecondary }} />
+              </LogoRipples>
+              <Text style={styles.tagline}>
+                Monitoreo de plantas de agua, en una sola pantalla.
+              </Text>
               <Text style={styles.taglineSub}>
                 Caudal, presión, niveles y calidad del agua en tiempo real.
               </Text>
@@ -310,7 +356,9 @@ export default function LoginScreen() {
           >
             <View style={styles.narrowWater}>
               <WaterBackground level={0.2} />
-              <LogoRipples width={108} />
+              <LogoRipples width={240} height={108}>
+                <LogoAquora escala={1.3} colores={{ texto: L.text, firma: L.textSecondary }} />
+              </LogoRipples>
             </View>
             <View style={styles.narrowForm}>{form}</View>
           </ScrollView>
@@ -437,7 +485,41 @@ const useStyles = estilosConTema((t) => ({
   narrowForm: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 28, alignItems: 'center' },
 
   form: { width: '100%', maxWidth: 440 },
-  title: { fontFamily: Fonts.semibold, fontSize: 28, lineHeight: 38, color: t.texto },
+  title: {
+    flexShrink: 1,
+    fontFamily: Fonts.semibold,
+    fontSize: 28,
+    lineHeight: 38,
+    color: t.texto,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+
+  // Inmersiva: héroe + tarjeta de vidrio sobre el agua.
+  inmWide: {
+    flexGrow: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 40,
+    paddingVertical: 48,
+    paddingHorizontal: '7%',
+  },
+  inmNarrow: {
+    flexGrow: 1,
+    alignItems: 'center',
+    gap: 18,
+    paddingHorizontal: 18,
+    paddingTop: 36,
+    paddingBottom: 28,
+  },
+  cardWide: { width: 440, maxWidth: '100%', borderRadius: 24, padding: 32, paddingBottom: 24 },
+  cardNarrow: { width: '100%', maxWidth: 440, borderRadius: 22, padding: 20 },
   brandBar: {
     flexDirection: 'row',
     width: 72,
@@ -503,6 +585,7 @@ const useStyles = estilosConTema((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  btnInmersivo: { backgroundColor: 'transparent', overflow: 'hidden' },
   btnPrimaryText: { fontFamily: Fonts.semibold, color: t.sobreAccion, fontSize: 16 },
 
   linkTap: { minHeight: 44, justifyContent: 'center', alignSelf: 'center', paddingHorizontal: 8 },

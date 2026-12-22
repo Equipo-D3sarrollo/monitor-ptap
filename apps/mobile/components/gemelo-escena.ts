@@ -535,3 +535,132 @@ export function crearEscena(
     },
   };
 }
+
+export interface Mar {
+  tema(c: { mar: number; marEmisivo: number; niebla: number; oscuro: boolean }): void;
+  destruir(): void;
+}
+
+/**
+ * Fondo del login inmersivo: mar con olas, partículas que suben y cámara que deriva despacio. Solo
+ * se crea con movimiento permitido (si no, el login usa las olas SVG quietas). Lanza si no hay WebGL.
+ */
+export function crearMar(
+  canvas: HTMLCanvasElement,
+  c: { mar: number; marEmisivo: number; niebla: number; oscuro: boolean },
+): Mar {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const S = new THREE.Scene();
+  const niebla = new THREE.Fog(c.niebla, 18, 70);
+  S.fog = niebla;
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+  const hemi = new THREE.HemisphereLight(0x8fd0ff, 0x020812, 0.5);
+  S.add(hemi);
+  const sol = new THREE.DirectionalLight(0xbfe9ff, 0.9);
+  sol.position.set(-8, 10, -20);
+  S.add(sol);
+
+  const g = new THREE.PlaneGeometry(90, 90, 140, 140);
+  g.rotateX(-Math.PI / 2);
+  const g0 = Float32Array.from(g.attributes.position.array);
+  const mMar = new THREE.MeshStandardMaterial({ metalness: 0.55, roughness: 0.18 });
+  S.add(new THREE.Mesh(g, mMar));
+
+  const N = 260;
+  const pg = new THREE.BufferGeometry();
+  const pa = new Float32Array(N * 3);
+  const ps = Array.from({ length: N }, () => [
+    (Math.random() - 0.5) * 50,
+    Math.random() * 8,
+    -Math.random() * 40,
+    0.3 + Math.random(),
+  ]);
+  pg.setAttribute('position', new THREE.BufferAttribute(pa, 3));
+  const mPts = new THREE.PointsMaterial({
+    size: 0.09,
+    transparent: true,
+    opacity: 0.8,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  S.add(new THREE.Points(pg, mPts));
+
+  const pintar = (x: typeof c) => {
+    mMar.color.set(x.mar);
+    mMar.emissive.set(x.marEmisivo);
+    niebla.color.set(x.niebla);
+    hemi.intensity = x.oscuro ? 0.5 : 1.2;
+    mPts.color.set(x.oscuro ? 0x9fe8ff : 0xffffff);
+  };
+  pintar(c);
+
+  const tamano = () => {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    r.setSize(w, h, false);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(tamano);
+  ro.observe(canvas);
+  tamano();
+
+  let t = 0;
+  let ultimo = 0;
+  let raf = 0;
+  const cuadro = (ahora: number) => {
+    raf = 0;
+    if (document.hidden) return;
+    t += ultimo ? Math.min(0.05, (ahora - ultimo) / 1000) : 1 / 60;
+    ultimo = ahora;
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = g0[i * 3];
+      const z = g0[i * 3 + 2];
+      p.setY(
+        i,
+        0.45 * Math.sin(x * 0.25 + t * 0.9) +
+          0.35 * Math.cos(z * 0.3 + t * 1.1) +
+          0.15 * Math.sin((x + z) * 0.6 + t * 1.7),
+      );
+    }
+    p.needsUpdate = true;
+    g.computeVertexNormals();
+    ps.forEach((q, i) => {
+      pa[i * 3] = q[0] + Math.sin(t * 0.3 + i) * 0.4;
+      pa[i * 3 + 1] = ((q[1] + t * 0.25 * q[3]) % 8) + 0.3;
+      pa[i * 3 + 2] = q[2];
+    });
+    pg.attributes.position.needsUpdate = true;
+    cam.position.set(Math.sin(t * 0.08) * 2.5, 4.2, 14);
+    cam.lookAt(0, 0, -10);
+    r.render(S, cam);
+    raf = requestAnimationFrame(cuadro);
+  };
+  const arrancar = () => {
+    if (!raf && !document.hidden) {
+      ultimo = 0;
+      raf = requestAnimationFrame(cuadro);
+    }
+  };
+  // Pestaña oculta: se para; al volver, sigue.
+  const visibilidad = () => (document.hidden ? (cancelAnimationFrame(raf), (raf = 0)) : arrancar());
+  document.addEventListener('visibilitychange', visibilidad);
+  arrancar();
+
+  return {
+    tema: pintar,
+    destruir() {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', visibilidad);
+      ro.disconnect();
+      g.dispose();
+      pg.dispose();
+      mMar.dispose();
+      mPts.dispose();
+      r.dispose();
+    },
+  };
+}
