@@ -43,15 +43,17 @@ const FILTERS: { value: SignalFilter; label: string }[] = [
 ];
 const PAGE_SIZE = 10;
 
-export function DashboardActions() {
+export function DashboardActions({ sinDescripcion = false }: { sinDescripcion?: boolean }) {
   const { t } = useTheme();
   const styles = useStyles();
   const { hasPermission } = useAuth();
   return (
     <View style={styles.actions}>
-      <Text style={styles.description}>
-        Supervisa las lecturas y el estado de la planta seleccionada.
-      </Text>
+      {!sinDescripcion && (
+        <Text style={styles.description}>
+          Supervisa las lecturas y el estado de la planta seleccionada.
+        </Text>
+      )}
       <View style={styles.toolbar}>
         <Pressable
           style={styles.action}
@@ -88,10 +90,13 @@ export const DashboardWorkspace = memo(function DashboardWorkspace({
   entries,
   frozen,
   plantId,
+  soloLecturas = false,
 }: {
   entries: SignalEntry[];
   frozen: boolean;
   plantId: string;
+  /** Solo la tabla con búsqueda y filtros (el tablero operacional ya muestra estado y actividad). */
+  soloLecturas?: boolean;
 }) {
   const { t } = useTheme();
   const styles = useStyles();
@@ -118,39 +123,41 @@ export const DashboardWorkspace = memo(function DashboardWorkspace({
 
   return (
     <View style={styles.workspace}>
-      <View style={[styles.analysis, wide && styles.analysisWide]}>
-        <View style={styles.panel}>
-          <Text style={styles.title} accessibilityRole="header">
-            Estado de las señales
-          </Text>
-          <Text style={styles.description}>
-            {frozen
-              ? 'Últimas lecturas recibidas · datos congelados'
-              : 'Distribución de las lecturas actuales'}
-          </Text>
-          {entries.length === 0 ? (
-            <Text style={styles.empty}>Aún no hay señales disponibles para esta planta.</Text>
-          ) : (
-            <View style={styles.distribution}>
-              {(Object.keys(STATES) as EstadoLectura[]).map((key) => (
-                <View key={key} style={styles.statRow}>
-                  <View style={styles.labelRow}>
-                    <Ionicons name={STATES[key].icon} color={STATES[key].color} size={18} />
-                    <Text style={styles.text}>{STATES[key].label}</Text>
-                    <Text style={styles.count}>{counts[key]}</Text>
+      {!soloLecturas && (
+        <View style={[styles.analysis, wide && styles.analysisWide]}>
+          <View style={styles.panel}>
+            <Text style={styles.title} accessibilityRole="header">
+              Estado de las señales
+            </Text>
+            <Text style={styles.description}>
+              {frozen
+                ? 'Últimas lecturas recibidas · datos congelados'
+                : 'Distribución de las lecturas actuales'}
+            </Text>
+            {entries.length === 0 ? (
+              <Text style={styles.empty}>Aún no hay señales disponibles para esta planta.</Text>
+            ) : (
+              <View style={styles.distribution}>
+                {(Object.keys(STATES) as EstadoLectura[]).map((key) => (
+                  <View key={key} style={styles.statRow}>
+                    <View style={styles.labelRow}>
+                      <Ionicons name={STATES[key].icon} color={STATES[key].color} size={18} />
+                      <Text style={styles.text}>{STATES[key].label}</Text>
+                      <Text style={styles.count}>{counts[key]}</Text>
+                    </View>
+                    <SignalDistributionBar
+                      fraction={counts[key] / entries.length}
+                      color={STATES[key].color}
+                      label={`${STATES[key].label}: ${counts[key]} de ${entries.length} señales`}
+                    />
                   </View>
-                  <SignalDistributionBar
-                    fraction={counts[key] / entries.length}
-                    color={STATES[key].color}
-                    label={`${STATES[key].label}: ${counts[key]} de ${entries.length} señales`}
-                  />
-                </View>
-              ))}
-            </View>
-          )}
+                ))}
+              </View>
+            )}
+          </View>
+          <RecentActivity plantId={plantId} />
         </View>
-        <RecentActivity plantId={plantId} />
-      </View>
+      )}
 
       <View style={styles.tablePanel}>
         <View style={styles.headingRow}>
@@ -296,7 +303,7 @@ export const DashboardWorkspace = memo(function DashboardWorkspace({
   );
 });
 
-function RecentActivity({ plantId }: { plantId: string }) {
+export function RecentActivity({ plantId, max = 4 }: { plantId: string; max?: number }) {
   const { t } = useTheme();
   const styles = useStyles();
   const { notifications, isLoading, isError, refetch } = useNotifications();
@@ -305,8 +312,8 @@ function RecentActivity({ plantId }: { plantId: string }) {
       notifications
         .filter((item) => item.plantId === plantId)
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-        .slice(0, 4),
-    [notifications, plantId],
+        .slice(0, max),
+    [notifications, plantId, max],
   );
   return (
     <View style={styles.panel}>

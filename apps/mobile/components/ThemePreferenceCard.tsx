@@ -2,7 +2,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import Ionicons from './AppIcon';
 import { anilloFoco, enfocado, estilosConTema, useTheme } from '../context/ThemeContext';
 import { OPCIONES_DE_TEMA } from '../services/theme-prefs';
-import { OPCIONES_DE_EFECTOS } from '../services/effects-prefs';
+import { OPCIONES_DE_EFECTOS, OPCIONES_DE_EXPERIENCIA } from '../services/effects-prefs';
 
 /**
  * Apariencia, en Ajustes: la opción completa del tema, incluida «Según el sistema».
@@ -12,55 +12,67 @@ export function ThemePreferenceCard() {
   const styles = useStyles();
   return (
     <>
-    <View style={styles.card} role="radiogroup" aria-label="Tema de la aplicación">
-      {OPCIONES_DE_TEMA.map((o, i) => {
-        const on = o.id === preferencia;
-        return (
-          <Pressable
-            key={o.id}
-            onPress={() => setPreferencia(o.id)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
-            aria-checked={on}
-            style={(estado) => [
-              styles.row,
-              i > 0 && styles.rowDivider,
-              enfocado(estado) && anilloFoco(t),
-            ]}
-          >
-            <Ionicons
-              name={on ? 'radio-button-on' : 'radio-button-off'}
-              size={20}
-              color={on ? t.enlace : t.antTextoSec}
-            />
-            <Text style={styles.label}>{o.etiqueta}</Text>
-          </Pressable>
-        );
-      })}
-      <Text style={styles.hint}>
-        {Platform.OS === 'web'
-          ? 'Se guarda en este navegador. «Según el sistema» sigue el modo claro u oscuro del equipo.'
-          : 'Se guarda en este teléfono. «Según el sistema» sigue el modo claro u oscuro de Android.'}
-      </Text>
-    </View>
-    {Platform.OS === 'web' && <EfectosCard />}
+      <View style={styles.card} role="radiogroup" aria-label="Tema de la aplicación">
+        {OPCIONES_DE_TEMA.map((o, i) => {
+          const on = o.id === preferencia;
+          return (
+            <Pressable
+              key={o.id}
+              onPress={() => setPreferencia(o.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              aria-checked={on}
+              style={(estado) => [
+                styles.row,
+                i > 0 && styles.rowDivider,
+                enfocado(estado) && anilloFoco(t),
+              ]}
+            >
+              <Ionicons
+                name={on ? 'radio-button-on' : 'radio-button-off'}
+                size={20}
+                color={on ? t.enlace : t.antTextoSec}
+              />
+              <Text style={styles.label}>{o.etiqueta}</Text>
+            </Pressable>
+          );
+        })}
+        <Text style={styles.hint}>
+          {Platform.OS === 'web'
+            ? 'Se guarda en este navegador. «Según el sistema» sigue el modo claro u oscuro del equipo.'
+            : 'Se guarda en este teléfono. «Según el sistema» sigue el modo claro u oscuro de Android.'}
+        </Text>
+      </View>
+      <ExperienciaCard />
+      {Platform.OS === 'web' && <EfectosCard />}
     </>
   );
 }
 
-/** Nivel de efectos visuales. Solo en web: Android pinta siempre «Reducido». */
-function EfectosCard() {
-  const { efectos, setEfectos, fx, t } = useTheme();
+/** Grupo de opciones con detalle (experiencia y efectos): radios de 48 px con foco visible. */
+function GrupoOpciones<T extends string>({
+  etiqueta,
+  opciones,
+  valor,
+  onCambio,
+  pie,
+}: {
+  etiqueta: string;
+  opciones: { id: T; etiqueta: string; detalle: string }[];
+  valor: T;
+  onCambio: (v: T) => void;
+  pie: string;
+}) {
+  const { t } = useTheme();
   const styles = useStyles();
-  const forzado = fx === 'reducido' && efectos !== 'reducido';
   return (
-    <View style={[styles.card, styles.cardSeparada]} role="radiogroup" aria-label="Efectos visuales">
-      {OPCIONES_DE_EFECTOS.map((o, i) => {
-        const on = o.id === efectos;
+    <View style={[styles.card, styles.cardSeparada]} role="radiogroup" aria-label={etiqueta}>
+      {opciones.map((o, i) => {
+        const on = o.id === valor;
         return (
           <Pressable
             key={o.id}
-            onPress={() => setEfectos(o.id)}
+            onPress={() => onCambio(o.id)}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
             aria-checked={on}
@@ -83,12 +95,41 @@ function EfectosCard() {
           </Pressable>
         );
       })}
-      <Text style={styles.hint}>
-        {forzado
-          ? 'Tu equipo tiene activado «reducir movimiento»: se muestra sin efectos.'
-          : 'Se guarda en este navegador. En la app de Android se usa siempre «Reducido».'}
-      </Text>
+      <Text style={styles.hint}>{pie}</Text>
     </View>
+  );
+}
+
+/** Tablero inmersivo u operacional: en web y en Android. */
+function ExperienciaCard() {
+  const { experiencia, setExperiencia } = useTheme();
+  return (
+    <GrupoOpciones
+      etiqueta="Experiencia del tablero"
+      opciones={OPCIONES_DE_EXPERIENCIA}
+      valor={experiencia}
+      onCambio={setExperiencia}
+      pie="También se cambia con el botón de la barra superior."
+    />
+  );
+}
+
+/** Nivel de efectos visuales. Solo en web: Android pinta siempre «Reducido». */
+function EfectosCard() {
+  const { efectos, setEfectos, fx } = useTheme();
+  const forzado = fx === 'reducido' && efectos !== 'reducido';
+  return (
+    <GrupoOpciones
+      etiqueta="Efectos visuales"
+      opciones={OPCIONES_DE_EFECTOS}
+      valor={efectos}
+      onCambio={setEfectos}
+      pie={
+        forzado
+          ? 'Tu equipo tiene activado «reducir movimiento»: se muestra sin efectos.'
+          : 'Se guarda en este navegador. En la app de Android se usa siempre «Reducido».'
+      }
+    />
   );
 }
 

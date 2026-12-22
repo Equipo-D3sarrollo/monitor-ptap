@@ -4,7 +4,9 @@ import type { PlantSnapshotDto, SignalDto, TankAutonomyDto } from '@ptap/shared'
 import {
   AUTONOMIA_CRITICA_H,
   FRACCION_CRITICA,
+  alarmasDe,
   anomalyBanner,
+  estadoSenal,
   autonomyLook,
   directionLook,
   isAnomalous,
@@ -167,4 +169,29 @@ test('card-look: destello solo si el estado cambió, la planta está viva y hay 
   assert.equal(shouldFlash(1, 2, true, false), false); // congelada
   assert.equal(shouldFlash(1, 2, false, true), false); // reducir movimiento
   assert.equal(shouldFlash(1, 2, false, null), false); // aún sin saber
+});
+
+test('card-look: estado de la señal dice hacia qué lado se salió', () => {
+  assert.equal(estadoSenal(signal({ value: 0, opMin: 4, opMax: 9 })).texto, 'Bajo mín.');
+  assert.equal(estadoSenal(signal({ value: 10, opMin: 4, opMax: 9 })).texto, 'Sobre máx.');
+  assert.equal(estadoSenal(signal({ value: 5, outOfRange: true })).estado, 'fuera');
+  assert.equal(estadoSenal(signal({ value: 5, opMin: 4 })).estado, 'ok');
+  assert.equal(estadoSenal(signal({ value: null })).estado, 'sin_dato');
+});
+
+test('card-look: la franja de alarmas lista TODAS las señales fuera de rango y el rebose', () => {
+  const tanks = tanksFromSnapshot({
+    signals: { tank1Level: { ...signal({ value: 27.87, unit: 'm', label: null }), opMin: 1, opMax: 1.98 } },
+  } as unknown as PlantSnapshotDto);
+  const alarmas = alarmasDe(
+    [
+      ['inletFlow1', signal({ value: 0, opMin: 4, opMax: 9, label: 'Caudal de entrada' })],
+      ['outletFlow1', signal({ value: 0, opMin: 1, opMax: 3 })],
+      ['inletPressure1', signal({ value: 86.91, unit: 'psi' })],
+    ],
+    tanks,
+  );
+  assert.deepEqual(alarmas.slice(0, 2), ['Caudal de entrada 0,00 < mín 4,00', 'Caudal de salida 0,00 < mín 1,00']);
+  assert.match(alarmas[2], /sobre el máximo: posible rebose/);
+  assert.equal(alarmas.length, 3);
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FX, conAlfa, leerEfectos, nivelEfectivo } from './effects-prefs';
+import { FX, conAlfa, leerEfectos, leerExperiencia, nivelEfectivo } from './effects-prefs';
 
 test('efectos: valor guardado inválido o ausente → operativo', () => {
   assert.equal(leerEfectos(null), 'operativo');
@@ -25,4 +25,11 @@ test('efectos: reducido no tiene ningún efecto y solo cine inclina', () => {
 
 test('efectos: conAlfa convierte un token #RRGGBB', () => {
   assert.equal(conAlfa('#D32F2F', 0.5), 'rgba(211,47,47,0.5)');
+});
+
+test('experiencia: lo guardado manda; sin valor, web inmersiva y Android operacional', () => {
+  assert.equal(leerExperiencia('operacional', 'web'), 'operacional');
+  assert.equal(leerExperiencia('inmersiva', 'android'), 'inmersiva');
+  assert.equal(leerExperiencia(null, 'web'), 'inmersiva');
+  assert.equal(leerExperiencia('otra', 'android'), 'operacional');
 });

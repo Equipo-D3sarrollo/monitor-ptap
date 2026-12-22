@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from './WaterVector';
+import Ionicons from './AppIcon';
 import { anilloFoco, enfocado, useTheme } from '../context/ThemeContext';
 
 /**
@@ -42,6 +43,28 @@ function ThemeToggleBase({ color }: { color: string }) {
 }
 
 export const ThemeToggle = memo(ThemeToggleBase);
+
+/**
+ * Junto al del tema: pasa a la otra experiencia del tablero. Igual que el del tema, muestra la
+ * experiencia A LA QUE SE VA y lo dice en su etiqueta. La opción completa está en Ajustes.
+ */
+function ExperienciaToggleBase({ color }: { color: string }) {
+  const { experiencia, setExperiencia, t } = useTheme();
+  const aOperacional = experiencia === 'inmersiva';
+  return (
+    <Pressable
+      onPress={() => setExperiencia(aOperacional ? 'operacional' : 'inmersiva')}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={aOperacional ? 'Cambiar al tablero operacional' : 'Cambiar al tablero inmersivo'}
+      style={(estado) => [styles.boton, enfocado(estado) && anilloFoco(t)]}
+    >
+      <Ionicons name={aOperacional ? 'pulse-outline' : 'sparkles-outline'} size={22} color={color} />
+    </Pressable>
+  );
+}
+
+export const ExperienciaToggle = memo(ExperienciaToggleBase);
 
 const styles = StyleSheet.create({
   boton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

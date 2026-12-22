@@ -1,6 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CLAVE_TEMA, leerPreferencia, type PreferenciaTema } from './theme-prefs';
-import { CLAVE_EFECTOS, leerEfectos, type NivelEfectos } from './effects-prefs';
+import {
+  CLAVE_EFECTOS,
+  CLAVE_EXPERIENCIA,
+  leerEfectos,
+  leerExperiencia,
+  type Experiencia,
+  type NivelEfectos,
+} from './effects-prefs';
 
 /**
  * Preferencias de apariencia (tema y efectos): localStorage en web, AsyncStorage en Android.
@@ -52,3 +59,11 @@ export const efectosSincronos = (plataforma: string): NivelEfectos | undefined =
   leerSincrono(CLAVE_EFECTOS, leerEfectos, plataforma);
 export const guardarEfectos = (nivel: NivelEfectos, plataforma: string): Promise<void> =>
   guardar(CLAVE_EFECTOS, nivel, plataforma);
+
+// Experiencia: también la usa Android, así que tiene lectura asíncrona como el tema.
+export const experienciaSincrona = (plataforma: string): Experiencia | undefined =>
+  leerSincrono(CLAVE_EXPERIENCIA, (raw) => leerExperiencia(raw, plataforma), plataforma);
+export const cargarExperiencia = (plataforma: string): Promise<Experiencia> =>
+  cargar(CLAVE_EXPERIENCIA, (raw) => leerExperiencia(raw, plataforma), plataforma);
+export const guardarExperiencia = (e: Experiencia, plataforma: string): Promise<void> =>
+  guardar(CLAVE_EXPERIENCIA, e, plataforma);

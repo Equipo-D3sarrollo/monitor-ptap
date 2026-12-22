@@ -29,6 +29,8 @@ import { ConnectionBanner } from '../../components/ConnectionBanner';
 import { AppUpdateBanner } from '../../components/AppUpdateBanner';
 import { DashboardWorkspace, DashboardActions } from '../../components/DashboardWorkspace';
 import { DashboardSummary } from '../../components/DashboardSummary';
+import { TableroOperacional } from '../../components/TableroOperacional';
+import { registrarSnapshot } from '../../services/session-trend';
 import { GroupHeader } from '../../components/GroupHeader';
 import { DashboardSkeleton } from '../../components/Skeleton';
 import { OfflineNotice } from '../../components/OfflineNotice';
@@ -75,7 +77,8 @@ const ICONS: Record<string, string> = {
 };
 
 export default function TableroScreen() {
-  const { t } = useTheme();
+  const { t, fx, experiencia } = useTheme();
+  const operacional = experiencia === 'operacional';
   const styles = useStyles();
   const { selectedPlant } = usePlant();
   const { hasPermission, user } = useAuth();
@@ -90,6 +93,8 @@ export default function TableroScreen() {
     refetch,
     isRefetching,
   } = useSnapshot(selectedPlant.id, canView);
+  // Mini tendencias de sesión: idempotente por `sequence`, así que basta llamarlo en cada render.
+  if (snapshot) registrarSnapshot(snapshot);
 
   // Preferencias de presentación (densidad y grupos plegados), persistidas en el dispositivo.
   const prefs = useDashboardPrefs();
@@ -190,6 +195,32 @@ export default function TableroScreen() {
     );
   }
 
+  // Tanques de OTRA planta retransmitidos por esta: se muestran igual en las dos experiencias.
+  const tanquesExternos = tankGroups.external.length > 0 && (
+    <View style={styles.externalTankSection}>
+      <Text accessibilityRole="header" style={styles.tankSectionTitle}>
+        Lecturas de tanques externos ({tankGroups.external.length})
+      </Text>
+      <Text style={styles.tankSectionNote}>
+        Recibidas a través de {selectedPlant.name}. No se contabilizan como tanques propios de esta
+        planta. Su asociación está pendiente de confirmar.
+      </Text>
+      <View style={styles.grid}>
+        {tankGroups.external.map((tank) => (
+          <View key={tank.id} style={tanqueAnchoCompleto ? styles.cellFull : styles.cell}>
+            <Text style={styles.externalTankLabel}>Lectura externa · vía {selectedPlant.name}</Text>
+            <TankGaugeCard
+              tank={tank}
+              frozen={frozen}
+              still={!status?.online}
+              plantId={selectedPlant.id}
+            />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+
   const screen = (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ConnectionBanner
@@ -217,10 +248,10 @@ export default function TableroScreen() {
             plantName={snapshot?.displayName ?? selectedPlant.name}
             status={status}
             lastChangeAt={snapshot?.liveness.lastChangeAt ?? null}
-            kpis={kpis}
+            kpis={operacional ? [] : kpis}
             right={
               <>
-                {hasContent && (
+                {hasContent && !operacional && (
                   <TouchableOpacity
                     style={styles.densityBtn}
                     onPress={() => setCompact(!prefs.compact)}
@@ -255,7 +286,7 @@ export default function TableroScreen() {
         */}
         <AppUpdateBanner modo="actualizacion" />
 
-        <DashboardActions />
+        <DashboardActions sinDescripcion={operacional} />
 
         {isLoading && !snapshot && espera === 'sin_respuesta' ? (
           // La primera lectura no llegó en 15 s: en vez de cajas grises para siempre, se dice qué
@@ -287,7 +318,9 @@ export default function TableroScreen() {
           // en el mapping. Antes los dos últimos decían "no mapeada" y durante un corte eso
           // desinformaba. La integración va primero: su respuesta de espera también es `pending`, y
           // ahí «sin conexión con la planta» se leería como una caída.
-          <View style={integrationPending && previstas.length > 0 ? styles.infoPrevistas : styles.info}>
+          <View
+            style={integrationPending && previstas.length > 0 ? styles.infoPrevistas : styles.info}
+          >
             {integrationPending && previstas.length > 0 ? (
               <>
                 <Text style={styles.infoText}>{EN_INTEGRACION.titulo}</Text>
@@ -318,6 +351,18 @@ export default function TableroScreen() {
               </>
             )}
           </View>
+        ) : operacional ? (
+          <>
+            <TableroOperacional
+              plantId={selectedPlant.id}
+              entries={signals}
+              tanks={tankGroups.own}
+              summary={summary}
+              frozen={frozen}
+              animar={fx !== 'reducido' && !!status?.online && !frozen}
+            />
+            {tanquesExternos}
+          </>
         ) : (
           <>
             {/* Solo si alguna señal está fuera de rango (hasRangeAnomaly): cuál, valor y límite. */}
@@ -337,34 +382,24 @@ export default function TableroScreen() {
                 <Text accessibilityRole="header" style={styles.tankSectionTitle}>
                   Tanques propios de {selectedPlant.name} ({tankGroups.own.length})
                 </Text>
-                {tankGroups.own.length === 0 && <Text style={styles.tankSectionNote}>
-                  No hay lecturas de tanques propios mapeadas para esta planta.
-                </Text>}
+                {tankGroups.own.length === 0 && (
+                  <Text style={styles.tankSectionNote}>
+                    No hay lecturas de tanques propios mapeadas para esta planta.
+                  </Text>
+                )}
                 <View style={styles.grid}>
                   {tankGroups.own.map((tank) => (
                     <View key={tank.id} style={tanqueAnchoCompleto ? styles.cellFull : styles.cell}>
-                      <TankGaugeCard tank={tank} frozen={frozen} still={!status?.online} plantId={selectedPlant.id} />
+                      <TankGaugeCard
+                        tank={tank}
+                        frozen={frozen}
+                        still={!status?.online}
+                        plantId={selectedPlant.id}
+                      />
                     </View>
                   ))}
                 </View>
-                {tankGroups.external.length > 0 && (
-                  <View style={styles.externalTankSection}>
-                    <Text accessibilityRole="header" style={styles.tankSectionTitle}>
-                      Lecturas de tanques externos ({tankGroups.external.length})
-                    </Text>
-                    <Text style={styles.tankSectionNote}>
-                      Recibidas a través de {selectedPlant.name}. No se contabilizan como tanques propios de esta planta. Su asociación está pendiente de confirmar.
-                    </Text>
-                    <View style={styles.grid}>
-                      {tankGroups.external.map((tank) => (
-                        <View key={tank.id} style={tanqueAnchoCompleto ? styles.cellFull : styles.cell}>
-                          <Text style={styles.externalTankLabel}>Lectura externa · vía {selectedPlant.name}</Text>
-                          <TankGaugeCard tank={tank} frozen={frozen} still={!status?.online} plantId={selectedPlant.id} />
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-                )}
+                {tanquesExternos}
               </View>
             )}
 
@@ -481,10 +516,36 @@ const useStyles = estilosConTema((t) => ({
     fontVariant: ['tabular-nums'],
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
-  tankSectionTitle: { fontFamily: Fonts.semibold, fontSize: 16, lineHeight: 24, color: t.texto, marginHorizontal: 8, marginBottom: 8 },
-  tankSectionNote: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 20, color: t.textoSec, marginHorizontal: 8, marginBottom: 12 },
-  externalTankSection: { borderTopWidth: 1, borderTopColor: t.divisor, paddingTop: 16, marginTop: 8 },
-  externalTankLabel: { fontFamily: Fonts.medium, fontSize: 12, lineHeight: 18, color: t.textoSec, marginHorizontal: 8, marginBottom: 4 },
+  tankSectionTitle: {
+    fontFamily: Fonts.semibold,
+    fontSize: 16,
+    lineHeight: 24,
+    color: t.texto,
+    marginHorizontal: 8,
+    marginBottom: 8,
+  },
+  tankSectionNote: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    lineHeight: 20,
+    color: t.textoSec,
+    marginHorizontal: 8,
+    marginBottom: 12,
+  },
+  externalTankSection: {
+    borderTopWidth: 1,
+    borderTopColor: t.divisor,
+    paddingTop: 16,
+    marginTop: 8,
+  },
+  externalTankLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: 12,
+    lineHeight: 18,
+    color: t.textoSec,
+    marginHorizontal: 8,
+    marginBottom: 4,
+  },
   cell: { width: '50%' },
   /** Fila entera: para los tanques en pantallas estrechas, donde el texto largo no cabe a la mitad. */
   cellFull: { width: '100%' },

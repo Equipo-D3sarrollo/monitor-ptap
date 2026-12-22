@@ -58,3 +58,22 @@ export function conAlfa(hex: string, alfa: number): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return `rgba(${r},${g},${b},${alfa})`;
 }
+
+/**
+ * Experiencia del tablero: `inmersiva` (tarjetas grandes con efectos) u `operacional` (tablero
+ * compacto tipo SCADA: alarmas, diagrama de proceso y tiras de señal). Se elige aparte del tema y
+ * se guarda igual. Sin valor guardado: web inmersiva, Android operacional.
+ */
+export type Experiencia = 'inmersiva' | 'operacional';
+
+export const CLAVE_EXPERIENCIA = 'aquora.experiencia';
+
+export const OPCIONES_DE_EXPERIENCIA: { id: Experiencia; etiqueta: string; detalle: string }[] = [
+  { id: 'inmersiva', etiqueta: 'Inmersiva', detalle: 'Tarjetas grandes por señal y por tanque.' },
+  { id: 'operacional', etiqueta: 'Operacional', detalle: 'Alarmas, proceso y señales en una sola pantalla.' },
+];
+
+export function leerExperiencia(raw: string | null | undefined, plataforma: string): Experiencia {
+  if (raw === 'inmersiva' || raw === 'operacional') return raw;
+  return plataforma === 'web' ? 'inmersiva' : 'operacional';
+}

@@ -21,7 +21,7 @@ import { usePlant } from '../../context/PlantContext';
 import { useUnseenNotifications } from '../../hooks/useNotifications';
 import { NavigationSearch, ProfileButton } from '../../components/NavigationSearch';
 import { NotificationOptIn } from '../../components/NotificationOptIn';
-import { ThemeToggle } from '../../components/ThemeToggle';
+import { ExperienciaToggle, ThemeToggle } from '../../components/ThemeToggle';
 import { StatusBar } from 'expo-status-bar';
 import { usePendingUsers } from '../../hooks/usePendingUsers';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -367,6 +367,7 @@ export default function AppLayout() {
         <HeaderFocusGroup>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 12 }}>
             <NavigationSearch />
+            <ExperienciaToggle color={t.texto} />
             <ThemeToggle color={t.texto} />
             <AlertBell />
             <ProfileButton onPress={() => setMenuMode('account')} />

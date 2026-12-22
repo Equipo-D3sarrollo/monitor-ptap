@@ -159,6 +159,43 @@ export function anomalyBanner(
 }
 
 /**
+ * Estado de una señal en el tablero operacional, con el texto corto que acompaña al icono.
+ * Mismo criterio que la campana (`isAnomalous`); solo añade hacia qué lado se salió.
+ */
+export type EstadoSenal = 'ok' | 'bajo' | 'sobre' | 'fuera' | 'sin_dato';
+
+export function estadoSenal(s: SignalDto): { estado: EstadoSenal; texto: string } {
+  if (typeof s.value !== 'number' && typeof s.value !== 'boolean') return { estado: 'sin_dato', texto: 'Sin dato' };
+  if (!isAnomalous(s)) return { estado: 'ok', texto: 'En rango' };
+  if (typeof s.value === 'number' && typeof s.opMin === 'number' && s.value < s.opMin) return { estado: 'bajo', texto: 'Bajo mín.' };
+  if (typeof s.value === 'number' && typeof s.opMax === 'number' && s.value > s.opMax) return { estado: 'sobre', texto: 'Sobre máx.' };
+  return { estado: 'fuera', texto: 'Fuera de rango' };
+}
+
+/**
+ * Franja de alarmas del tablero operacional: TODAS las señales fuera de rango con su valor y el
+ * límite que rompen, y los tanques con rebose o fuera de rango. Vacía si no hay nada.
+ */
+export function alarmasDe(entries: [string, SignalDto][], tanks: readonly TankView[]): string[] {
+  const out: string[] = [];
+  for (const [key, s] of entries) {
+    if (!isAnomalous(s)) continue;
+    const name = s.label ?? key;
+    const { estado } = estadoSenal(s);
+    const v = typeof s.value === 'number' ? fmt(s.value) : '';
+    if (estado === 'bajo') out.push(`${name} ${v} < mín ${fmt(s.opMin as number)}`);
+    else if (estado === 'sobre') out.push(`${name} ${v} > máx ${fmt(s.opMax as number)}`);
+    else out.push(`${name} ${v} fuera de su rango válido`.replace('  ', ' '));
+  }
+  for (const tank of tanks) {
+    const st = tankState(tank);
+    if (st === 'overflow') out.push(`${tank.name} sobre el máximo: posible rebose o error de lectura`);
+    else if (st === 'out_of_range') out.push(`${tank.name} fuera de rango`);
+  }
+  return out;
+}
+
+/**
  * ¿Destellar la tarjeta? Solo cuando su ESTADO cambió respecto al último pintado (entra o sale del
  * rango, pasa a "sin datos"…), la planta no está congelada y no se pidió reducir movimiento. Un
  * simple cambio de valor no destella. El número nunca se anima.

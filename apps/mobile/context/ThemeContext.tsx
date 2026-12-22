@@ -21,13 +21,23 @@ import * as SystemUI from 'expo-system-ui';
 import { TEMAS, type NombreTema, type Paleta } from '../constants/theme';
 import { resolverTema, temaAlterno, type PreferenciaTema } from '../services/theme-prefs';
 import {
+  cargarExperiencia,
   cargarPreferencia,
   efectosSincronos,
+  experienciaSincrona,
   guardarEfectos,
+  guardarExperiencia,
   guardarPreferencia,
   preferenciaSincrona,
 } from '../services/theme-storage';
-import { FX, conAlfa, nivelEfectivo, type NivelEfectos } from '../services/effects-prefs';
+import {
+  FX,
+  conAlfa,
+  leerExperiencia,
+  nivelEfectivo,
+  type Experiencia,
+  type NivelEfectos,
+} from '../services/effects-prefs';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
 interface TemaContexto {
@@ -43,6 +53,9 @@ interface TemaContexto {
   setEfectos: (n: NivelEfectos) => void;
   /** Nivel que se PINTA: `reducido` fuera de la web o con «reducir movimiento». */
   fx: NivelEfectos;
+  /** Tablero inmersivo u operacional (cabecera y Ajustes). */
+  experiencia: Experiencia;
+  setExperiencia: (e: Experiencia) => void;
 }
 
 /** Fuera del proveedor (tests, pantallas sueltas) todo sigue siendo el oscuro de siempre. */
@@ -55,6 +68,8 @@ const OSCURO: TemaContexto = {
   efectos: 'reducido',
   setEfectos: () => {},
   fx: 'reducido',
+  experiencia: leerExperiencia(null, Platform.OS),
+  setExperiencia: () => {},
 };
 
 const Contexto = createContext<TemaContexto>(OSCURO);
@@ -84,6 +99,24 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setEfectos = useCallback((n: NivelEfectos) => {
     setEf(n);
     void guardarEfectos(n, Platform.OS);
+  }, []);
+  const [experiencia, setExp] = useState<Experiencia>(
+    () => experienciaSincrona(Platform.OS) ?? leerExperiencia(null, Platform.OS),
+  );
+  // Android: AsyncStorage es asíncrono; mientras tanto se pinta la de por defecto (operacional).
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let vivo = true;
+    void cargarExperiencia(Platform.OS).then((e) => {
+      if (vivo) setExp(e);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  const setExperiencia = useCallback((e: Experiencia) => {
+    setExp(e);
+    void guardarExperiencia(e, Platform.OS);
   }, []);
 
   useEffect(() => {
@@ -141,8 +174,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       efectos,
       setEfectos,
       fx,
+      experiencia,
+      setExperiencia,
     }),
-    [nombre, preferencia, setPreferencia, alternar, efectos, setEfectos, fx],
+    [nombre, preferencia, setPreferencia, alternar, efectos, setEfectos, fx, experiencia, setExperiencia],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
