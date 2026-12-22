@@ -133,22 +133,45 @@ export default function LoginScreen() {
         ? 'Servidor en línea'
         : 'Sin conexión con el servidor';
 
+  const olvide = (
+    <Pressable
+      onPress={() =>
+        // No hay endpoint de recuperación de contraseña: el acceso lo restablece un administrador.
+        toast.info(
+          '¿Problemas para ingresar?',
+          'Contacta al administrador de Aquora para recuperar tu acceso.',
+        )
+      }
+      accessibilityRole="button"
+      style={styles.linkTap}
+    >
+      <Text style={styles.linkMuted}>¿Olvidaste tu contraseña?</Text>
+    </Pressable>
+  );
+
+  // Inmersiva de escritorio: tarjeta compacta que cabe entera en 1366×768 sin scroll.
+  const compacta = inmersiva && isWide;
   const form = (
     <View style={styles.form}>
       <View style={styles.titleRow}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[styles.title, compacta && styles.titleC]} accessibilityRole="header">
           Ingresa a Aquora
         </Text>
         <ThemeToggle color={t.texto} />
       </View>
-      <View style={styles.brandBar} accessible={false}>
-        <View style={[styles.brandSeg, { flex: 55, backgroundColor: t.marca }]} />
-        <View style={[styles.brandSeg, { flex: 30, backgroundColor: t.marcaVerde }]} />
-        <View style={[styles.brandSeg, { flex: 15, backgroundColor: t.marcaAmarillo }]} />
-      </View>
-      <Text style={styles.subtitle}>Acceso para operadores y personal autorizado.</Text>
+      {!compacta && (
+        <View style={styles.brandBar} accessible={false}>
+          <View style={[styles.brandSeg, { flex: 55, backgroundColor: t.marca }]} />
+          <View style={[styles.brandSeg, { flex: 30, backgroundColor: t.marcaVerde }]} />
+          <View style={[styles.brandSeg, { flex: 15, backgroundColor: t.marcaAmarillo }]} />
+        </View>
+      )}
+      <Text style={[styles.subtitle, compacta && styles.subtitleC]}>
+        Acceso para operadores y personal autorizado.
+      </Text>
 
       <Field
+        compacto={compacta}
         ref={emailRef}
         label="Correo electrónico"
         icon="mail-outline"
@@ -171,6 +194,7 @@ export default function LoginScreen() {
       />
 
       <Field
+        compacto={compacta}
         ref={passwordRef}
         label="Contraseña"
         icon="lock-closed-outline"
@@ -210,7 +234,7 @@ export default function LoginScreen() {
         accessibilityRole="checkbox"
         accessibilityState={{ checked: remember, disabled: isLoading }}
         aria-checked={remember}
-        style={styles.rememberRow}
+        style={[styles.rememberRow, compacta && { minHeight: 40 }]}
       >
         <Ionicons name={remember ? 'checkbox' : 'square-outline'} size={22} color={t.marca} />
         <Text style={styles.rememberText}>Recordar sesión en este dispositivo</Text>
@@ -232,6 +256,7 @@ export default function LoginScreen() {
           aria-disabled={isLoading}
           style={({ pressed }) => [
             styles.btnPrimary,
+            compacta && styles.btnC,
             inmersiva
               ? [styles.btnInmersivo, (pressed || isLoading) && { opacity: 0.88 }]
               : (pressed || isLoading) && { backgroundColor: t.accionPresionada },
@@ -243,47 +268,60 @@ export default function LoginScreen() {
         </Pressable>
       </Animated.View>
 
-      <Pressable
-        onPress={() =>
-          // No hay endpoint de recuperación de contraseña: el acceso lo restablece un administrador.
-          toast.info(
-            '¿Problemas para ingresar?',
-            'Contacta al administrador de Aquora para recuperar tu acceso.',
-          )
-        }
-        accessibilityRole="button"
-        style={styles.linkTap}
-      >
-        <Text style={styles.linkMuted}>¿Olvidaste tu contraseña?</Text>
-      </Pressable>
+      {compacta ? (
+        // Compacta: los dos enlaces en una fila, sin «¿Aún no tienes cuenta?».
+        <>
+          <View style={styles.filaEnlaces}>
+            {olvide}
+            <Pressable
+              onPress={() => router.push('/(auth)/register')}
+              accessibilityRole="link"
+              accessibilityLabel="Solicitar acceso: ¿aún no tienes cuenta?"
+              style={styles.linkTap}
+            >
+              <Text style={styles.linkGreen}>Solicitar acceso</Text>
+            </Pressable>
+          </View>
+          <Text style={[styles.hint, styles.hintC]}>
+            Las cuentas nuevas son de consulta hasta que un administrador las apruebe.
+          </Text>
+        </>
+      ) : (
+        <>
+          {olvide}
+          <View style={styles.divider} />
 
-      <View style={styles.divider} />
-
-      {/* El alta crea SIEMPRE una cuenta Civil (solo consulta); elevar el rol es
-          potestad de un administrador. Ver app/(auth)/register.tsx. */}
-      <View style={styles.registerRow}>
-        <Text style={styles.registerText}>¿Aún no tienes cuenta?</Text>
-        <Pressable
-          onPress={() => router.push('/(auth)/register')}
-          accessibilityRole="link"
-          style={styles.linkTap}
-        >
-          <Text style={styles.linkGreen}>Solicitar acceso</Text>
-        </Pressable>
-      </View>
-      <Text style={styles.hint}>
-        Las cuentas nuevas son de consulta hasta que un administrador las apruebe.
-      </Text>
+          {/* El alta crea SIEMPRE una cuenta Civil (solo consulta); elevar el rol es
+              potestad de un administrador. Ver app/(auth)/register.tsx. */}
+          <View style={styles.registerRow}>
+            <Text style={styles.registerText}>¿Aún no tienes cuenta?</Text>
+            <Pressable
+              onPress={() => router.push('/(auth)/register')}
+              accessibilityRole="link"
+              style={styles.linkTap}
+            >
+              <Text style={styles.linkGreen}>Solicitar acceso</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.hint}>
+            Las cuentas nuevas son de consulta hasta que un administrador las apruebe.
+          </Text>
+        </>
+      )}
 
       <SelectorExperiencia />
 
       {/* En WEB ofrece descargar la app (mismo gesto que "crear cuenta nueva"); en la APK avisa
           si la instalada se quedó atrás. El propio componente decide cuál aplica y si mostrarse
           — aquí no hace falta ramificar por plataforma. */}
-      <AppUpdateBanner modo="descarga" />
+      <AppUpdateBanner modo="descarga" compacto={compacta} />
       <AppUpdateBanner modo="actualizacion" />
 
-      <View style={styles.footer} accessible accessibilityLabel={serverLabel}>
+      <View
+        style={[styles.footer, compacta && { marginTop: 6 }]}
+        accessible
+        accessibilityLabel={serverLabel}
+      >
         <View style={[styles.dot, { backgroundColor: serverUp ? t.enVivo : t.placeholder }]} />
         <Text style={styles.footerText}>
           {serverLabel}
@@ -374,11 +412,13 @@ interface FieldProps extends TextInputProps {
   error?: string;
   /** Elemento a la derecha del campo (el ojo de la contraseña). */
   accessory?: ReactNode;
+  /** Tarjeta compacta del login inmersivo de escritorio: campo de 46 px y 12 px hasta el siguiente. */
+  compacto?: boolean;
 }
 
 /** Campo con etiqueta, icono y tres estados: normal, foco (borde azul + halo) y error. */
 const Field = forwardRef<ComponentRef<typeof TextInput>, FieldProps>(function Field(
-  { label, icon, error, accessory, onFocus, onBlur, ...input },
+  { label, icon, error, accessory, compacto = false, onFocus, onBlur, ...input },
   ref,
 ) {
   const { t } = useTheme();
@@ -393,6 +433,7 @@ const Field = forwardRef<ComponentRef<typeof TextInput>, FieldProps>(function Fi
         <View
           style={[
             styles.inputRow,
+            compacto && { height: 46 },
             focused && { borderColor: t.foco },
             !!error && { borderColor: t.critico },
           ]}
@@ -418,7 +459,11 @@ const Field = forwardRef<ComponentRef<typeof TextInput>, FieldProps>(function Fi
         </View>
       </View>
       {/* Siempre montado para que el lector de pantalla anuncie el mensaje al aparecer. */}
-      <Text style={styles.fieldError} accessibilityLiveRegion="polite" aria-live="polite">
+      <Text
+        style={[styles.fieldError, compacto && styles.fieldErrorC]}
+        accessibilityLiveRegion="polite"
+        aria-live="polite"
+      >
         {error ?? ''}
       </Text>
     </View>
@@ -505,9 +550,11 @@ const useStyles = estilosConTema((t) => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+    // Con wrap, sin esto la fila queda arriba y la tarjeta no se centra en la pantalla.
+    alignContent: 'center',
     justifyContent: 'space-between',
     gap: 40,
-    paddingVertical: 48,
+    paddingVertical: 24,
     paddingHorizontal: '7%',
   },
   inmNarrow: {
@@ -518,7 +565,18 @@ const useStyles = estilosConTema((t) => ({
     paddingTop: 36,
     paddingBottom: 28,
   },
-  cardWide: { width: 440, maxWidth: '100%', borderRadius: 24, padding: 32, paddingBottom: 24 },
+  cardWide: { width: 400, maxWidth: '100%', borderRadius: 24, padding: 28 },
+  titleC: { fontSize: 24, lineHeight: 30 },
+  subtitleC: { marginTop: 4, marginBottom: 14, fontSize: 14, lineHeight: 20 },
+  fieldErrorC: { minHeight: 12, marginTop: 2, fontSize: 12, lineHeight: 16 },
+  btnC: { height: 46, marginTop: 6 },
+  hintC: { fontSize: 12, lineHeight: 17, marginBottom: 2 },
+  filaEnlaces: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   cardNarrow: { width: '100%', maxWidth: 440, borderRadius: 22, padding: 20 },
   brandBar: {
     flexDirection: 'row',

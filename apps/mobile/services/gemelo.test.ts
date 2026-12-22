@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SignalDto } from '@ptap/shared';
-import { instrumentos, nivelTanque, ritmoFlujo } from './gemelo';
+import {
+  agregarOnda,
+  alturaOnda,
+  instrumentos,
+  MAX_ONDAS,
+  nivelTanque,
+  ritmoFlujo,
+  VIDA_ONDA,
+  type Onda,
+} from './gemelo';
 import type { TankView } from './tanks';
 
 const sig = (v: number | null, extra: Partial<SignalDto> = {}) =>
@@ -42,4 +51,26 @@ test('ritmoFlujo: 0 sin caudal o sin dato; crece con el caudal hasta 1', () => {
   assert.equal(ritmoFlujo(sig(5)), 0.5);
   assert.ok(ritmoFlujo(sig(9, { opMax: 9 })) === 1);
   assert.ok(ritmoFlujo(sig(20, { opMax: 9 })) === 1);
+});
+
+test('ondas del login: máximo 5 a la vez y las viejas se apagan', () => {
+  let l: Onda[] = [];
+  for (let i = 0; i < 8; i++) l = agregarOnda(l, { x: i, z: 0, t0: i * 0.1, amp: 0.3 });
+  assert.equal(l.length, MAX_ONDAS);
+  assert.equal(l[0].x, 3);
+  l = agregarOnda(l, { x: 99, z: 0, t0: 10, amp: 0.3 });
+  assert.deepEqual(
+    l.map((o) => o.x),
+    [99],
+  );
+});
+
+test('ondas del login: anillo que se expande y se apaga', () => {
+  assert.equal(alturaOnda(0, -0.1, 1), 0);
+  assert.equal(alturaOnda(0, VIDA_ONDA, 1), 0);
+  // Al nacer, el pico está en el centro; 1 s después, a 6 unidades.
+  assert.ok(alturaOnda(0, 0, 1) > 0.9);
+  assert.ok(Math.abs(alturaOnda(0, 1, 1)) < 0.01);
+  assert.ok(alturaOnda(6, 1, 1) > 0.25);
+  assert.ok(alturaOnda(6, 1, 1) < alturaOnda(0, 0, 1));
 });

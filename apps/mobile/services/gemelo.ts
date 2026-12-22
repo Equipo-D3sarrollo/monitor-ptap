@@ -58,3 +58,31 @@ export function ritmoFlujo(s: SignalDto | undefined): number {
   if (typeof s.opMax !== 'number' || s.opMax <= 0) return 0.5;
   return Math.min(1, 0.2 + 0.8 * (s.value / s.opMax));
 }
+
+/** Onda del mar del login: centro en el plano del agua, momento en que nació y fuerza. */
+export interface Onda {
+  x: number;
+  z: number;
+  t0: number;
+  amp: number;
+}
+
+export const MAX_ONDAS = 5;
+export const VIDA_ONDA = 3;
+export const VEL_ONDA = 6;
+
+/** Agrega una onda; si ya hay `MAX_ONDAS`, sale la más vieja. Quita las que ya se apagaron. */
+export function agregarOnda(lista: readonly Onda[], nueva: Onda): Onda[] {
+  const vivas = lista.filter((o) => nueva.t0 - o.t0 < VIDA_ONDA);
+  return [...vivas, nueva].slice(-MAX_ONDAS);
+}
+
+/**
+ * Altura que suma una onda a un punto a distancia `d` de su centro, `edad` segundos después de
+ * nacer: un anillo que se expande y se apaga. 0 antes de nacer y al terminar su vida.
+ */
+export function alturaOnda(d: number, edad: number, amp: number): number {
+  if (edad < 0 || edad >= VIDA_ONDA) return 0;
+  const frente = d - VEL_ONDA * edad;
+  return amp * Math.exp(-edad * 1.2) * Math.exp(-(frente * frente) / 4) * Math.cos(frente * 2.2);
+}

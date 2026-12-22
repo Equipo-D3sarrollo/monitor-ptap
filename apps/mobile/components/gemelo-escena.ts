@@ -8,6 +8,7 @@
  * y anillo rojo que late. Cámara con paralaje del ratón.
  */
 import * as THREE from 'three';
+import { agregarOnda, alturaOnda, VEL_ONDA, VIDA_ONDA, type Onda } from '../services/gemelo';
 
 export type EstadoBaliza = 'ok' | 'mal' | 'sin_dato';
 
@@ -560,8 +561,14 @@ export function crearMar(
   const sol = new THREE.DirectionalLight(0xbfe9ff, 0.9);
   sol.position.set(-8, 10, -20);
   S.add(sol);
+  // Reflejo que sigue al cursor sobre el agua (apagado hasta que el ratón entra).
+  const reflejo = new THREE.PointLight(0x9fe8ff, 0, 9, 1.6);
+  reflejo.position.set(0, 1.6, 0);
+  S.add(reflejo);
+  let reflejoMeta = 0;
+  const reflejoPos = new THREE.Vector3(0, 1.6, 0);
 
-  const g = new THREE.PlaneGeometry(90, 90, 140, 140);
+  const g = new THREE.PlaneGeometry(90, 90, 110, 110);
   g.rotateX(-Math.PI / 2);
   const g0 = Float32Array.from(g.attributes.position.array);
   const mMar = new THREE.MeshStandardMaterial({ metalness: 0.55, roughness: 0.18 });
@@ -616,16 +623,27 @@ export function crearMar(
     t += ultimo ? Math.min(0.05, (ahora - ultimo) / 1000) : 1 / 60;
     ultimo = ahora;
     const p = g.attributes.position;
+    ondas = ondas.filter((o) => t - o.t0 < VIDA_ONDA);
+    const frentes = ondas.map((o) => VEL_ONDA * (t - o.t0));
     for (let i = 0; i < p.count; i++) {
       const x = g0[i * 3];
       const z = g0[i * 3 + 2];
-      p.setY(
-        i,
+      let y =
         0.45 * Math.sin(x * 0.25 + t * 0.9) +
-          0.35 * Math.cos(z * 0.3 + t * 1.1) +
-          0.15 * Math.sin((x + z) * 0.6 + t * 1.7),
-      );
+        0.35 * Math.cos(z * 0.3 + t * 1.1) +
+        0.15 * Math.sin((x + z) * 0.6 + t * 1.7);
+      for (let k = 0; k < ondas.length; k++) {
+        const o = ondas[k];
+        const dx = x - o.x;
+        const dz = z - o.z;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        // Lejos del anillo la onda no suma nada: se salta (es casi todo el mar).
+        if (Math.abs(d - frentes[k]) < 5) y += alturaOnda(d, t - o.t0, o.amp);
+      }
+      p.setY(i, y);
     }
+    reflejo.position.lerp(reflejoPos, 0.15);
+    reflejo.intensity += (reflejoMeta - reflejo.intensity) * 0.08;
     p.needsUpdate = true;
     g.computeVertexNormals();
     ps.forEach((q, i) => {
@@ -648,6 +666,57 @@ export function crearMar(
   // Pestaña oculta: se para; al volver, sigue.
   const visibilidad = () => (document.hidden ? (cancelAnimationFrame(raf), (raf = 0)) : arrancar());
   document.addEventListener('visibilitychange', visibilidad);
+
+  // Ratón sobre el fondo: raycast al plano del agua → ondas desde ese punto y reflejo encima.
+  // El canvas no recibe eventos (el formulario va encima): se escucha en la ventana.
+  let ondas: Onda[] = [];
+  let ultimaOnda = -1;
+  const rayo = new THREE.Raycaster();
+  const plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const punto = new THREE.Vector3();
+  const alAgua = (e: PointerEvent) => {
+    const b = canvas.getBoundingClientRect();
+    if (!b.width || !b.height) return null;
+    const ndc = new THREE.Vector2(
+      ((e.clientX - b.left) / b.width) * 2 - 1,
+      -((e.clientY - b.top) / b.height) * 2 + 1,
+    );
+    rayo.setFromCamera(ndc, cam);
+    return rayo.ray.intersectPlane(plano, punto);
+  };
+  const mover = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    const p = alAgua(e);
+    if (!p) {
+      reflejoMeta = 0;
+      return;
+    }
+    reflejoPos.set(p.x, 1.6, p.z);
+    reflejoMeta = 2.2;
+    // Una onda suave cada 0,35 s como mucho mientras el ratón se mueve.
+    if (t - ultimaOnda > 0.35) {
+      ultimaOnda = t;
+      ondas = agregarOnda(ondas, { x: p.x, z: p.z, t0: t, amp: 0.22 });
+    }
+  };
+  const tocar = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    // Un clic en un campo, botón o enlace es para el formulario, no para el agua.
+    if (
+      (e.target as Element | null)?.closest?.(
+        'input,button,a,[role=button],[role=link],[role=radio],[role=checkbox]',
+      )
+    )
+      return;
+    const p = alAgua(e);
+    if (p) ondas = agregarOnda(ondas, { x: p.x, z: p.z, t0: t, amp: 0.7 });
+  };
+  const salir = () => {
+    reflejoMeta = 0;
+  };
+  window.addEventListener('pointermove', mover);
+  window.addEventListener('pointerdown', tocar);
+  document.documentElement.addEventListener('pointerleave', salir);
   arrancar();
 
   return {
@@ -655,6 +724,9 @@ export function crearMar(
     destruir() {
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', visibilidad);
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerdown', tocar);
+      document.documentElement.removeEventListener('pointerleave', salir);
       ro.disconnect();
       g.dispose();
       pg.dispose();

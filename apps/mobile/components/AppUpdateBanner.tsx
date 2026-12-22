@@ -25,7 +25,7 @@ import { estilosConTema } from '../context/ThemeContext';
  */
 type Modo = 'descarga' | 'actualizacion';
 
-export function AppUpdateBanner({ modo }: { modo: Modo }) {
+export function AppUpdateBanner({ modo, compacto = false }: { modo: Modo; compacto?: boolean }) {
   const styles = useStyles();
   const [release, setRelease] = useState<AppRelease | null>(null);
 
@@ -56,7 +56,22 @@ export function AppUpdateBanner({ modo }: { modo: Modo }) {
       ? `Descarga la última versión para Android${release.version ? ` (${release.version}` : ''}${
           release.version && tamano ? `, ${tamano})` : release.version ? ')' : ''
         }.`
-      : release.notes ?? 'Descárgala e instálala encima; no perderás tu sesión.';
+      : (release.notes ?? 'Descárgala e instálala encima; no perderás tu sesión.');
+
+  if (compacto && modo === 'descarga') {
+    // Login inmersivo de escritorio: solo el enlace, en una línea.
+    return (
+      <TouchableOpacity
+        accessibilityRole="link"
+        accessibilityLabel={`Descargar la app para Android. ${detalle}`}
+        style={styles.enlaceCompacto}
+        onPress={() => void Linking.openURL(release.downloadUrl)}
+        activeOpacity={0.85}
+      >
+        <Text style={[styles.botonTexto, styles.enlaceTexto]}>Descargar la app para Android</Text>
+      </TouchableOpacity>
+    );
+  }
 
   return (
     <View style={styles.caja}>
@@ -64,7 +79,9 @@ export function AppUpdateBanner({ modo }: { modo: Modo }) {
       <Text style={styles.detalle}>{detalle}</Text>
       <TouchableOpacity
         accessibilityRole="link"
-        accessibilityLabel={modo === 'descarga' ? 'Descargar la app para Android' : 'Actualizar la app'}
+        accessibilityLabel={
+          modo === 'descarga' ? 'Descargar la app para Android' : 'Actualizar la app'
+        }
         style={styles.boton}
         onPress={() => void Linking.openURL(release.downloadUrl)}
         activeOpacity={0.85}
@@ -98,5 +115,8 @@ const useStyles = estilosConTema((t) => ({
     borderColor: t.antPrimario,
     alignItems: 'center',
   },
+  // Va sobre el vidrio del login inmersivo: `enlace` tiene su contraste comprobado ahí.
+  enlaceTexto: { color: t.enlace, textDecorationLine: 'underline' },
+  enlaceCompacto: { minHeight: 36, alignItems: 'center', justifyContent: 'center' },
   botonTexto: { color: t.antPrimario, fontWeight: '700', fontSize: 14 },
 }));
