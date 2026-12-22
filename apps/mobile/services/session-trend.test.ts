@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   agregarMuestra,
   escala,
+  sinCambios,
   muestras,
   registrarSnapshot,
   rutaTendencia,
@@ -35,4 +36,11 @@ test('tendencia: la escala incluye la franja de rango y el trazo ocupa el ancho'
   assert.ok(lo < 4 && hi > 9);
   assert.equal(rutaTendencia([], [0, 1], 100, 10), '');
   assert.equal(rutaTendencia([0, 1], [0, 1], 100, 10), 'M0.0 10.0 L100.0 0.0');
+});
+
+test('sinCambios: solo con datos y todos iguales', () => {
+  assert.equal(sinCambios([]), false);
+  assert.equal(sinCambios([3]), false);
+  assert.equal(sinCambios([0, 0, 0]), true);
+  assert.equal(sinCambios([0, 0.1]), false);
 });

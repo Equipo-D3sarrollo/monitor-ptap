@@ -21,6 +21,7 @@ import * as SystemUI from 'expo-system-ui';
 import { TEMAS, type NombreTema, type Paleta } from '../constants/theme';
 import { resolverTema, temaAlterno, type PreferenciaTema } from '../services/theme-prefs';
 import {
+  cargarEfectos,
   cargarExperiencia,
   cargarPreferencia,
   efectosSincronos,
@@ -32,7 +33,9 @@ import {
 } from '../services/theme-storage';
 import {
   FX,
+  animaAgua,
   conAlfa,
+  leerEfectos,
   leerExperiencia,
   nivelEfectivo,
   type Experiencia,
@@ -53,6 +56,8 @@ interface TemaContexto {
   setEfectos: (n: NivelEfectos) => void;
   /** Nivel que se PINTA: `reducido` fuera de la web o con «reducir movimiento». */
   fx: NivelEfectos;
+  /** Agua animada del diagrama (web y Android): no con «Reducido» ni «reducir movimiento». */
+  animarAgua: boolean;
   /** Tablero inmersivo u operacional (cabecera y Ajustes). */
   experiencia: Experiencia;
   setExperiencia: (e: Experiencia) => void;
@@ -68,7 +73,8 @@ const OSCURO: TemaContexto = {
   efectos: 'reducido',
   setEfectos: () => {},
   fx: 'reducido',
-  experiencia: leerExperiencia(null, Platform.OS),
+  animarAgua: false,
+  experiencia: leerExperiencia(null),
   setExperiencia: () => {},
 };
 
@@ -93,22 +99,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     preferenciaSincrona(Platform.OS),
   );
   const esquema = useColorScheme();
-  const [efectos, setEf] = useState<NivelEfectos>(() => efectosSincronos(Platform.OS) ?? 'reducido');
+  const [efectos, setEf] = useState<NivelEfectos>(
+    () => efectosSincronos(Platform.OS) ?? leerEfectos(null),
+  );
   const reducirMovimiento = useReducedMotion();
   const fx = nivelEfectivo(efectos, Platform.OS, reducirMovimiento);
+  const animarAgua = animaAgua(efectos, reducirMovimiento);
   const setEfectos = useCallback((n: NivelEfectos) => {
     setEf(n);
     void guardarEfectos(n, Platform.OS);
   }, []);
   const [experiencia, setExp] = useState<Experiencia>(
-    () => experienciaSincrona(Platform.OS) ?? leerExperiencia(null, Platform.OS),
+    () => experienciaSincrona(Platform.OS) ?? leerExperiencia(null),
   );
-  // Android: AsyncStorage es asíncrono; mientras tanto se pinta la de por defecto (operacional).
+  // Android: AsyncStorage es asíncrono; mientras tanto se pintan los valores por defecto.
   useEffect(() => {
     if (Platform.OS === 'web') return;
     let vivo = true;
     void cargarExperiencia(Platform.OS).then((e) => {
       if (vivo) setExp(e);
+    });
+    void cargarEfectos(Platform.OS).then((n) => {
+      if (vivo) setEf(n);
     });
     return () => {
       vivo = false;
@@ -139,10 +151,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setPref(p);
     void guardarPreferencia(p, Platform.OS);
   }, []);
-  const alternar = useCallback(
-    () => setPreferencia(temaAlterno(nombre)),
-    [nombre, setPreferencia],
-  );
+  const alternar = useCallback(() => setPreferencia(temaAlterno(nombre)), [nombre, setPreferencia]);
 
   // El fondo que hay detrás de la app sigue al tema (también tras alternar). Android: la vista raíz,
   // que se ve al rotar o al volver de segundo plano. Web: el documento y la barra del navegador.
@@ -174,10 +183,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       efectos,
       setEfectos,
       fx,
+      animarAgua,
       experiencia,
       setExperiencia,
     }),
-    [nombre, preferencia, setPreferencia, alternar, efectos, setEfectos, fx, experiencia, setExperiencia],
+    [
+      nombre,
+      preferencia,
+      setPreferencia,
+      alternar,
+      efectos,
+      setEfectos,
+      fx,
+      animarAgua,
+      experiencia,
+      setExperiencia,
+    ],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
@@ -211,7 +232,12 @@ export function estilosConTema<T extends Estilos>(
  * Elevación y halo de los efectos (solo web; en Android y en «Reducido» devuelve `{}`).
  * El halo rojo es solo para un estado fuera de rango, y siempre acompaña al texto que lo dice.
  */
-export function sombraFx(t: Paleta, nombre: NombreTema, nivel: NivelEfectos, alerta = false): ViewStyle {
+export function sombraFx(
+  t: Paleta,
+  nombre: NombreTema,
+  nivel: NivelEfectos,
+  alerta = false,
+): ViewStyle {
   const p = FX[nivel];
   if (Platform.OS !== 'web' || p.elevacionBlur === 0) return {};
   const capas = [
@@ -249,7 +275,12 @@ export function sombraTarjeta(nombre: NombreTema): ViewStyle {
  */
 export function anilloFoco(t: Paleta): ViewStyle {
   if (Platform.OS !== 'web') return {};
-  return { outlineColor: t.foco, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2 } as ViewStyle;
+  return {
+    outlineColor: t.foco,
+    outlineStyle: 'solid',
+    outlineWidth: 2,
+    outlineOffset: 2,
+  } as ViewStyle;
 }
 
 /**

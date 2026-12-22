@@ -23,3 +23,32 @@ export function directionFor(domainKey: string): SignalDirection {
   if (domainKey.startsWith('outlet')) return 'outlet';
   return null;
 }
+
+/** Calidad del agua (turbiedad, pH, cloro, oxígeno, conductividad, temperatura). */
+const CALIDAD: [RegExp, string, string][] = [
+  [/Turbidity/i, 'Turbiedad', 'Turb.'],
+  [/Ph$/, 'pH', 'pH'],
+  [/Chlorine/i, 'Cloro', 'Cloro'],
+  [/Oxygen/i, 'Oxígeno', 'Oxíg.'],
+  [/Conductivity/i, 'Conductividad', 'Cond.'],
+  [/Temperature/i, 'Temperatura', 'Temp.'],
+];
+
+/** Nombre de una señal de calidad del agua; null si no es de calidad. */
+export function nombreCalidad(domainKey: string): string | null {
+  return CALIDAD.find(([re]) => re.test(domainKey))?.[1] ?? null;
+}
+
+/** Abreviatura para chips y tiras angostas (el nombre completo va en el label accesible). */
+export function abreviaturaCalidad(domainKey: string): string | null {
+  return CALIDAD.find(([re]) => re.test(domainKey))?.[2] ?? null;
+}
+
+/**
+ * Lado del proceso donde va la señal en el tablero operacional. Las que no dicen entrada ni salida
+ * en su clave van a «Entrada» si son de calidad (en Soledad, la conductividad se mide en la entrada)
+ * y a «Proceso» si no.
+ */
+export function ladoDe(domainKey: string): 'inlet' | 'outlet' | 'process' {
+  return directionFor(domainKey) ?? (nombreCalidad(domainKey) ? 'inlet' : 'process');
+}

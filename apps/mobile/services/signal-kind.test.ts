@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardKindFor, directionFor } from './signal-kind';
+import {
+  abreviaturaCalidad,
+  cardKindFor,
+  directionFor,
+  ladoDe,
+  nombreCalidad,
+} from './signal-kind';
 
 // Los caudales dejaron de usar la tarjeta con barra el 2026-08-21. La barra solo aparecía cuando la
 // señal declaraba opMin/opMax, y hasta ese día ningún caudal los tenía: al declarar el rango del
@@ -28,4 +34,16 @@ test('directionFor: detecta entrada y salida por prefijo', () => {
 test('directionFor: null cuando no hay prefijo de dirección', () => {
   assert.equal(directionFor('tank1Level'), null);
   assert.equal(directionFor('conductivity'), null);
+});
+
+test('ladoDe y nombreCalidad: calidad sin prefijo va a la entrada', () => {
+  assert.equal(ladoDe('inletFlow1'), 'inlet');
+  assert.equal(ladoDe('outletChlorine'), 'outlet');
+  assert.equal(ladoDe('conductivity'), 'inlet');
+  assert.equal(ladoDe('valve1Position'), 'process');
+  assert.equal(nombreCalidad('inletPh'), 'pH');
+  assert.equal(nombreCalidad('outletTurbidity'), 'Turbiedad');
+  assert.equal(nombreCalidad('inletPressure1'), null);
+  assert.equal(abreviaturaCalidad('conductivity'), 'Cond.');
+  assert.equal(abreviaturaCalidad('inletFlow1'), null);
 });

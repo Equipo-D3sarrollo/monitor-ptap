@@ -79,6 +79,11 @@ const PARES: [keyof Paleta, keyof Paleta, number][] = [
   ['enVivo', 'fila', 4.5],
   ['enVivo', 'superficie', 4.5],
   ['alerta', 'superficie', 4.5],
+  // Etiquetas mín/máx y textos del diagrama de proceso y las tiras (tablero operacional).
+  ['alerta', 'fila', 4.5],
+  ['texto', 'fila', 4.5],
+  ['criticoTexto', 'fila', 4.5],
+  ['criticoTexto', 'bannerFondo', 4.5],
   ['criticoTexto', 'superficie', 4.5],
   ['bannerTexto', 'bannerFondo', 4.5],
   ['integracion', 'superficie', 3],

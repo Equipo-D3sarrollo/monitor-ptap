@@ -44,7 +44,7 @@ export function ThemePreferenceCard() {
         </Text>
       </View>
       <ExperienciaCard />
-      {Platform.OS === 'web' && <EfectosCard />}
+      <EfectosCard />
     </>
   );
 }
@@ -114,10 +114,10 @@ function ExperienciaCard() {
   );
 }
 
-/** Nivel de efectos visuales. Solo en web: Android pinta siempre «Reducido». */
+/** Nivel de efectos visuales. En Android solo decide si el agua del diagrama se anima. */
 function EfectosCard() {
-  const { efectos, setEfectos, fx } = useTheme();
-  const forzado = fx === 'reducido' && efectos !== 'reducido';
+  const { efectos, setEfectos, animarAgua } = useTheme();
+  const forzado = !animarAgua && efectos !== 'reducido';
   return (
     <GrupoOpciones
       etiqueta="Efectos visuales"
@@ -127,7 +127,9 @@ function EfectosCard() {
       pie={
         forzado
           ? 'Tu equipo tiene activado «reducir movimiento»: se muestra sin efectos.'
-          : 'Se guarda en este navegador. En la app de Android se usa siempre «Reducido».'
+          : Platform.OS === 'web'
+            ? 'Se guarda en este navegador.'
+            : 'En Android solo «Reducido» cambia algo: detiene el agua animada del diagrama.'
       }
     />
   );

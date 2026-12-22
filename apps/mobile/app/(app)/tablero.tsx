@@ -5,7 +5,6 @@ import {
   Text,
   ScrollView,
   RefreshControl,
-  TouchableOpacity,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,74 +13,32 @@ import { useSnapshot } from '../../hooks/useSnapshot';
 import { useTime } from '../../hooks/useTime';
 import { usePlant } from '../../context/PlantContext';
 import { useAuth } from '../../context/AuthContext';
-import { GaugeCard } from '../../components/GaugeCard';
-import { FlowMeterCard } from '../../components/FlowMeterCard';
 import { TankGaugeCard } from '../../components/TankGaugeCard';
 import { LiveBadge } from '../../components/LiveBadge';
 import { PICKER_PANEL_MIN_WIDTH, PlantPickerPanel } from '../../components/PlantPicker';
-import { TableroHeader, type HeaderKpi } from '../../components/TableroHeader';
-import { hasRangeAnomaly } from '@ptap/shared';
+import { TableroHeader } from '../../components/TableroHeader';
 import { plantStatus, EN_INTEGRACION, senalesPrevistas } from '../../services/plant-status';
 import { SenalesPrevistas } from '../../components/SenalesPrevistas';
-import { anomalyBanner } from '../../services/card-look';
-import { AnomalyBanner } from '../../components/AnomalyBanner';
 import { ConnectionBanner } from '../../components/ConnectionBanner';
 import { AppUpdateBanner } from '../../components/AppUpdateBanner';
-import { DashboardWorkspace, DashboardActions } from '../../components/DashboardWorkspace';
-import { DashboardSummary } from '../../components/DashboardSummary';
+import { DashboardActions } from '../../components/DashboardWorkspace';
 import { TableroOperacional } from '../../components/TableroOperacional';
 import { registrarSnapshot } from '../../services/session-trend';
-import { GroupHeader } from '../../components/GroupHeader';
 import { DashboardSkeleton } from '../../components/Skeleton';
 import { OfflineNotice } from '../../components/OfflineNotice';
 import { Fonts } from '../../constants/fonts';
 import { groupTanks, tanksFromSnapshot } from '../../services/tanks';
-import { cardKindFor } from '../../services/signal-kind';
-import {
-  dashboardSignals,
-  groupSignals,
-  summarize,
-  type GroupId,
-} from '../../services/signal-groups';
-import { setCompact, toggleGroup, useDashboardPrefs } from '../../services/dashboard-prefs';
-import { formatUnit } from '../../services/units';
+import { dashboardSignals, groupSignals, summarize } from '../../services/signal-groups';
 import { ESPERA_MAXIMA_MS } from '../../services/load-wait';
 import { useLoadWait } from '../../hooks/useLoadWait';
 import { estilosConTema, useTheme } from '../../context/ThemeContext';
 
-/** Formato numérico es-CO, igual que las tarjetas. */
-const fmt = new Intl.NumberFormat('es-CO', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-}).format;
-
-/** Icono por domainKey conocido (cosmético). */
-const ICONS: Record<string, string> = {
-  inletFlow1: 'water-outline',
-  inletFlow2: 'water-outline',
-  outletFlow1: 'water-outline',
-  outletFlow2: 'water-outline',
-  inletPressure1: 'speedometer-outline',
-  inletPressure2: 'speedometer-outline',
-  outletPressure1: 'speedometer-outline',
-  outletPressure2: 'speedometer-outline',
-  inletTurbidity: 'color-filter-outline',
-  outletTurbidity: 'color-filter-outline',
-  inletOxygen: 'leaf-outline',
-  conductivity: 'flash-outline',
-  inletPh: 'flask-outline',
-  outletPh: 'flask-outline',
-  inletTemperature: 'thermometer-outline',
-  outletTemperature: 'thermometer-outline',
-  outletChlorine: 'eyedrop-outline',
-};
-
 export default function TableroScreen() {
-  const { t, fx, experiencia } = useTheme();
-  const operacional = experiencia === 'operacional';
+  // La inmersiva nueva es la fase 3: mientras tanto se muestra SIEMPRE el operacional.
+  const { t, animarAgua, experiencia } = useTheme();
   const styles = useStyles();
   const { selectedPlant } = usePlant();
-  const { hasPermission, user } = useAuth();
+  const { hasPermission } = useAuth();
   const canView = hasPermission('view_dashboard');
   // Una SOLA suscripción por planta (compartida vía `plant-stream.ts`, aunque la cáscara de
   // pestañas también pida la misma), y con `enabled` atado al permiso: el Civil que llegue por
@@ -96,13 +53,9 @@ export default function TableroScreen() {
   // Mini tendencias de sesión: idempotente por `sequence`, así que basta llamarlo en cada render.
   if (snapshot) registrarSnapshot(snapshot);
 
-  // Preferencias de presentación (densidad y grupos plegados), persistidas en el dispositivo.
-  const prefs = useDashboardPrefs();
-
-  // En móvil, detalle legible a una columna; el modo compacto conserva dos.
   const { width } = useWindowDimensions();
   const tanqueAnchoCompleto = width < 600;
-  const singleColumn = width < 600 && !prefs.compact;
+  const singleColumn = width < 600;
   const previstas = senalesPrevistas(snapshot?.expectedSignals).lecturas;
 
   const tanks = useMemo(() => tanksFromSnapshot(snapshot), [snapshot]);
@@ -130,8 +83,6 @@ export default function TableroScreen() {
   // el diseño de siempre (banner + datos congelados), que informa mejor que una pantalla de error.
   const showError = isError && !snapshot;
 
-  const onToggleGroup = useCallback((id: GroupId) => toggleGroup(id), []);
-
   // Primera carga: «Consultando…» y, pasado el límite sin respuesta, aviso con Reintentar.
   // `intento` reinicia la cuenta al reintentar o al cambiar de planta.
   const [intento, setIntento] = useState(0);
@@ -146,38 +97,6 @@ export default function TableroScreen() {
     () => (snapshot ? plantStatus(snapshot.liveness, snapshot.bridgeStatus) : null),
     [snapshot],
   );
-
-  // Franja roja: primera señal fuera de rango, con el mismo criterio que el resumen y la campana.
-  const banner = useMemo(() => anomalyBanner(signals), [signals]);
-
-  // Cifras clave del encabezado: SOLO las que existen en el snapshot (nunca un valor de ejemplo).
-  const kpis = useMemo(() => {
-    const out: HeaderKpi[] = [];
-    const add = (key: string, label: string, color: string) => {
-      const sig = snapshot?.signals[key];
-      if (!sig || typeof sig.value !== 'number') return;
-      out.push({
-        key,
-        label,
-        value: fmt(sig.value),
-        unit: formatUnit(sig.unit) || undefined,
-        color,
-        alert: hasRangeAnomaly(sig),
-      });
-    };
-    add('inletFlow1', 'Caudal de entrada', t.entrada);
-    add('outletFlow1', 'Caudal de salida', t.salida);
-    if (signals.length > 0) {
-      out.push({
-        key: 'anomalies',
-        label: 'Fuera de rango',
-        value: String(summary.anomalies),
-        color: t.texto,
-        alert: summary.anomalies > 0,
-      });
-    }
-    return out;
-  }, [snapshot, signals.length, summary.anomalies, t]);
 
   // Guard de rol: el tablero detallado es para operador/jefe/admin. El Civil (solo estado
   // básico) no entra aquí ni siquiera por navegación directa. El backend igual responde 403.
@@ -248,28 +167,9 @@ export default function TableroScreen() {
             plantName={snapshot?.displayName ?? selectedPlant.name}
             status={status}
             lastChangeAt={snapshot?.liveness.lastChangeAt ?? null}
-            kpis={operacional ? [] : kpis}
+            kpis={[]}
             right={
               <>
-                {hasContent && !operacional && (
-                  <TouchableOpacity
-                    style={styles.densityBtn}
-                    onPress={() => setCompact(!prefs.compact)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: prefs.compact }}
-                    accessibilityLabel={
-                      prefs.compact
-                        ? 'Mostrar el detalle de cada tarjeta'
-                        : 'Ver el tablero en modo compacto'
-                    }
-                  >
-                    <Ionicons
-                      name={prefs.compact ? 'list-outline' : 'grid-outline'}
-                      size={18}
-                      color={t.textoSec}
-                    />
-                  </TouchableOpacity>
-                )}
                 <Clock />
               </>
             }
@@ -286,7 +186,9 @@ export default function TableroScreen() {
         */}
         <AppUpdateBanner modo="actualizacion" />
 
-        <DashboardActions sinDescripcion={operacional} />
+        {/* Desde 1024 px la barra lateral ya tiene Válvulas y Reportes, y la campana abre Alertas:
+            aquí solo restarían altura al tablero de una pantalla. */}
+        {width < 1024 && <DashboardActions sinDescripcion />}
 
         {isLoading && !snapshot && espera === 'sin_respuesta' ? (
           // La primera lectura no llegó en 15 s: en vez de cajas grises para siempre, se dice qué
@@ -351,107 +253,22 @@ export default function TableroScreen() {
               </>
             )}
           </View>
-        ) : operacional ? (
+        ) : (
           <>
+            {experiencia === 'inmersiva' && (
+              <Text style={styles.avisoInmersiva}>
+                Vista inmersiva en desarrollo: por ahora se muestra la operacional.
+              </Text>
+            )}
             <TableroOperacional
               plantId={selectedPlant.id}
               entries={signals}
               tanks={tankGroups.own}
               summary={summary}
               frozen={frozen}
-              animar={fx !== 'reducido' && !!status?.online && !frozen}
+              animar={animarAgua && !!status?.online && !frozen}
             />
             {tanquesExternos}
-          </>
-        ) : (
-          <>
-            {/* Solo si alguna señal está fuera de rango (hasRangeAnomaly): cuál, valor y límite. */}
-            {banner && <AnomalyBanner text={banner.text} more={banner.more} />}
-            {signals.length > 0 && (
-              <DashboardSummary
-                total={summary.total}
-                anomalies={summary.anomalies}
-                noData={summary.noData}
-                compact={prefs.compact}
-              />
-            )}
-
-            {/* Los tanques propios no se mezclan con lecturas externas retransmitidas. */}
-            {tanks.length > 0 && (
-              <View>
-                <Text accessibilityRole="header" style={styles.tankSectionTitle}>
-                  Tanques propios de {selectedPlant.name} ({tankGroups.own.length})
-                </Text>
-                {tankGroups.own.length === 0 && (
-                  <Text style={styles.tankSectionNote}>
-                    No hay lecturas de tanques propios mapeadas para esta planta.
-                  </Text>
-                )}
-                <View style={styles.grid}>
-                  {tankGroups.own.map((tank) => (
-                    <View key={tank.id} style={tanqueAnchoCompleto ? styles.cellFull : styles.cell}>
-                      <TankGaugeCard
-                        tank={tank}
-                        frozen={frozen}
-                        still={!status?.online}
-                        plantId={selectedPlant.id}
-                      />
-                    </View>
-                  ))}
-                </View>
-                {tanquesExternos}
-              </View>
-            )}
-
-            <DashboardWorkspace
-              key={`${user?.id}:${selectedPlant.id}`}
-              entries={signals}
-              frozen={frozen}
-              plantId={selectedPlant.id}
-            />
-
-            {groups.map((group) => {
-              // `lockedOpen` gana siempre sobre la preferencia del usuario: un grupo con una señal
-              // fuera de rango, sin dato, o con la planta congelada, se muestra sí o sí.
-              const collapsed = !group.lockedOpen && prefs.collapsed.includes(group.id);
-              return (
-                <View key={group.id}>
-                  <GroupHeader
-                    id={group.id}
-                    title={group.title}
-                    count={group.entries.length}
-                    anomalyCount={group.anomalyCount}
-                    noDataCount={group.noDataCount}
-                    lockedOpen={group.lockedOpen}
-                    collapsed={collapsed}
-                    onToggle={onToggleGroup}
-                  />
-                  {!collapsed && (
-                    <View style={styles.grid}>
-                      {group.entries.map(([domainKey, signal]) => {
-                        const icon = ICONS[domainKey] ?? 'analytics-outline';
-                        const Card = cardKindFor(domainKey) === 'flow' ? FlowMeterCard : GaugeCard;
-                        return (
-                          <View
-                            key={domainKey}
-                            style={singleColumn ? styles.cellFull : styles.cell}
-                          >
-                            <Card
-                              signal={signal}
-                              name={domainKey}
-                              icon={icon}
-                              frozen={frozen}
-                              compact={prefs.compact}
-                              plantId={selectedPlant.id}
-                            />
-                          </View>
-                        );
-                      })}
-                    </View>
-                  )}
-                </View>
-              );
-            })}
           </>
         )}
       </ScrollView>
@@ -500,15 +317,6 @@ const useStyles = estilosConTema((t) => ({
   },
   plantName: { fontSize: 17, fontWeight: '800', color: t.antTexto },
   sectionSubtitle: { fontSize: 12, color: t.antTextoSec, marginTop: 2 },
-  densityBtn: {
-    width: 44,
-    height: 44,
-    borderWidth: 1,
-    borderColor: t.bordeSuave,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   clock: {
     fontFamily: Fonts.medium,
     fontSize: 13,
@@ -516,6 +324,12 @@ const useStyles = estilosConTema((t) => ({
     fontVariant: ['tabular-nums'],
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
+  avisoInmersiva: {
+    fontFamily: Fonts.regular,
+    fontSize: 12,
+    color: t.textoSec,
+    marginBottom: 8,
+  },
   tankSectionTitle: {
     fontFamily: Fonts.semibold,
     fontSize: 16,

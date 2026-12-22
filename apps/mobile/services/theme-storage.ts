@@ -19,7 +19,11 @@ import {
  * Web: lectura SÍNCRONA, para que el primer render ya salga con el valor correcto (sin parpadeo).
  * Android no tiene almacenamiento síncrono: devuelve undefined y se usa la carga asíncrona.
  */
-function leerSincrono<T>(clave: string, leer: (raw: string | null) => T, plataforma: string): T | undefined {
+function leerSincrono<T>(
+  clave: string,
+  leer: (raw: string | null) => T,
+  plataforma: string,
+): T | undefined {
   if (plataforma !== 'web') return undefined;
   try {
     return leer(globalThis.localStorage?.getItem(clave) ?? null);
@@ -28,7 +32,11 @@ function leerSincrono<T>(clave: string, leer: (raw: string | null) => T, platafo
   }
 }
 
-async function cargar<T>(clave: string, leer: (raw: string | null) => T, plataforma: string): Promise<T> {
+async function cargar<T>(
+  clave: string,
+  leer: (raw: string | null) => T,
+  plataforma: string,
+): Promise<T> {
   const sync = leerSincrono(clave, leer, plataforma);
   if (sync !== undefined) return sync;
   try {
@@ -54,16 +62,18 @@ export const cargarPreferencia = (plataforma: string): Promise<PreferenciaTema> 
 export const guardarPreferencia = (pref: PreferenciaTema, plataforma: string): Promise<void> =>
   guardar(CLAVE_TEMA, pref, plataforma);
 
-// Efectos: solo la web los pinta (ver effects-prefs.ts), así que basta la lectura síncrona.
+// Efectos: en Android solo deciden si el agua del diagrama se anima, pero también se guardan.
 export const efectosSincronos = (plataforma: string): NivelEfectos | undefined =>
   leerSincrono(CLAVE_EFECTOS, leerEfectos, plataforma);
+export const cargarEfectos = (plataforma: string): Promise<NivelEfectos> =>
+  cargar(CLAVE_EFECTOS, leerEfectos, plataforma);
 export const guardarEfectos = (nivel: NivelEfectos, plataforma: string): Promise<void> =>
   guardar(CLAVE_EFECTOS, nivel, plataforma);
 
 // Experiencia: también la usa Android, así que tiene lectura asíncrona como el tema.
 export const experienciaSincrona = (plataforma: string): Experiencia | undefined =>
-  leerSincrono(CLAVE_EXPERIENCIA, (raw) => leerExperiencia(raw, plataforma), plataforma);
+  leerSincrono(CLAVE_EXPERIENCIA, leerExperiencia, plataforma);
 export const cargarExperiencia = (plataforma: string): Promise<Experiencia> =>
-  cargar(CLAVE_EXPERIENCIA, (raw) => leerExperiencia(raw, plataforma), plataforma);
+  cargar(CLAVE_EXPERIENCIA, leerExperiencia, plataforma);
 export const guardarExperiencia = (e: Experiencia, plataforma: string): Promise<void> =>
   guardar(CLAVE_EXPERIENCIA, e, plataforma);

@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import type { SignalDto } from '@ptap/shared';
 import Ionicons from './AppIcon';
 import { DashboardWorkspace, RecentActivity } from './DashboardWorkspace';
@@ -9,9 +9,10 @@ import { Fonts } from '../constants/fonts';
 import type { Paleta } from '../constants/theme';
 import { anilloFoco, enfocado, estilosConTema, useTheme } from '../context/ThemeContext';
 import { alarmasDe, estadoSenal, type EstadoSenal } from '../services/card-look';
-import { escala, muestras, rutaTendencia, yDe } from '../services/session-trend';
+import { escala, muestras, rutaTendencia, sinCambios, yDe } from '../services/session-trend';
 import type { DashboardSummary } from '../services/signal-groups';
 import type { TankView } from '../services/tanks';
+import { abreviaturaCalidad, ladoDe, nombreCalidad } from '../services/signal-kind';
 import { formatUnit } from '../services/units';
 
 /**
@@ -23,6 +24,12 @@ import { formatUnit } from '../services/units';
 const fmt = (n: number) =>
   n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ANCHO_ESCRITORIO = 1024;
+const POR_FILA = 6;
+const LADOS = [
+  ['inlet', 'Entrada'],
+  ['outlet', 'Salida'],
+  ['process', 'Proceso'],
+] as const;
 
 export const TableroOperacional = memo(function TableroOperacional({
   plantId,
@@ -44,11 +51,25 @@ export const TableroOperacional = memo(function TableroOperacional({
   const ancho = useWindowDimensions().width;
   const escritorio = ancho >= ANCHO_ESCRITORIO;
   const [verTodas, setVerTodas] = useState(false);
+  const [verAlarmas, setVerAlarmas] = useState(false);
   const alarmas = alarmasDe(entries, tanks);
+  const hayCalidad = entries.some(([k]) => nombreCalidad(k) !== null);
+  const grupos = LADOS.map(([id, titulo]) => ({
+    id,
+    titulo,
+    items: entries.filter(([k]) => ladoDe(k) === id),
+  })).filter((g) => g.items.length > 0);
   const enRango = summary.total - summary.anomalies - summary.noData;
 
   const actividad = (
-    <View style={[styles.aside, escritorio && styles.asideEscritorio]}>
+    <View
+      style={[
+        styles.aside,
+        escritorio && styles.asideEscritorio,
+        // Con chips de calidad el diagrama necesita el ancho para dejarlos en pocas líneas.
+        escritorio && hayCalidad && styles.asideAngosto,
+      ]}
+    >
       <RecentActivity plantId={plantId} max={escritorio ? 2 : 4} />
     </View>
   );
@@ -67,11 +88,21 @@ export const TableroOperacional = memo(function TableroOperacional({
               {alarmas.length} {alarmas.length === 1 ? 'alarma' : 'alarmas'}
             </Text>
           </View>
-          {alarmas.map((a) => (
-            <Text key={a} style={styles.franjaTexto}>
-              {a}
-            </Text>
-          ))}
+          {/* Una línea; «Ver todas» la despliega. La lista completa va siempre en el label. */}
+          <Text style={styles.franjaTexto} numberOfLines={verAlarmas ? undefined : 1}>
+            {alarmas.join('   ·   ')}
+          </Text>
+          {alarmas.length > 1 && (
+            <Pressable
+              onPress={() => setVerAlarmas((v) => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: verAlarmas }}
+              hitSlop={10}
+              style={(estado) => [styles.franjaBoton, enfocado(estado) && anilloFoco(t)]}
+            >
+              <Text style={styles.franjaBotonTexto}>{verAlarmas ? 'Ocultar' : 'Ver todas'}</Text>
+            </Pressable>
+          )}
         </View>
       )}
 
@@ -89,20 +120,41 @@ export const TableroOperacional = memo(function TableroOperacional({
               t={t}
             />
           </View>
-          <DiagramaProceso entries={entries} tanks={tanks} animar={animar} />
+          <DiagramaProceso
+            entries={entries}
+            tanks={tanks}
+            animar={animar}
+            altoMax={escritorio ? (hayCalidad ? 205 : 260) : undefined}
+          />
         </View>
         {escritorio && actividad}
       </View>
 
-      <View style={styles.tiras} accessibilityLabel="Señales de la planta">
-        {entries.map(([key, s]) => (
-          <View
-            key={key}
-            style={[styles.celda, escritorio ? styles.celdaEscritorio : styles.celdaMovil]}
-          >
-            <TiraSenal plantId={plantId} domainKey={key} s={s} frozen={frozen} />
-          </View>
-        ))}
+      <View style={styles.grupos}>
+        {grupos.map((g) => {
+          // Escritorio: hasta 6 tiras por fila; un grupo corto ocupa solo su parte de la fila.
+          const n = Math.min(POR_FILA, g.items.length);
+          return (
+            <View
+              key={g.id}
+              style={[styles.grupo, { width: escritorio ? `${(n / POR_FILA) * 100}%` : '100%' }]}
+            >
+              <Text style={styles.grupoTitulo} accessibilityRole="header">
+                {g.titulo}
+              </Text>
+              <View style={styles.tiras}>
+                {g.items.map(([key, s]) => (
+                  <View
+                    key={key}
+                    style={[styles.celda, { width: escritorio ? `${100 / n}%` : '50%' }]}
+                  >
+                    <TiraSenal plantId={plantId} domainKey={key} s={s} frozen={frozen} />
+                  </View>
+                ))}
+              </View>
+            </View>
+          );
+        })}
       </View>
 
       {!escritorio && actividad}
@@ -182,7 +234,10 @@ function EstadoSenales({
 }
 
 const W = 160;
-const HT = 48;
+const HT = 24;
+
+/** «Caudal de entrada» → «Caudal»: dentro del grupo «Entrada» el lado ya se sabe. */
+const sinLado = (n: string) => n.replace(/\s+(de\s+(la\s+)?)?(entrada|salida)$/i, '');
 
 function TiraSenal({
   plantId,
@@ -199,73 +254,57 @@ function TiraSenal({
   const styles = useStyles();
   const { estado, texto } = estadoSenal(s);
   const { icono, color } = aspecto(estado, t);
+  const mal = estado !== 'ok' && estado !== 'sin_dato';
   const unidad = formatUnit(s.unit);
   const nombre = s.label ?? domainKey;
-  const valor =
-    typeof s.value === 'number'
-      ? fmt(s.value)
-      : typeof s.value === 'boolean'
-        ? s.value
-          ? 'Activo'
-          : 'Inactivo'
-        : '—';
+  const numero = typeof s.value === 'number';
+  const valor = numero
+    ? fmt(s.value as number)
+    : typeof s.value === 'boolean'
+      ? s.value
+        ? 'Activo'
+        : 'Inactivo'
+      : '—';
+  const min = typeof s.opMin === 'number' ? fmt(s.opMin) : null;
+  const max = typeof s.opMax === 'number' ? fmt(s.opMax) : null;
   const rango =
-    typeof s.opMin === 'number' || typeof s.opMax === 'number'
-      ? [
-          typeof s.opMin === 'number' ? `mín ${fmt(s.opMin)}` : null,
-          typeof s.opMax === 'number' ? `máx ${fmt(s.opMax)}` : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : 'sin rango operativo';
-  const esPresion = unidad === 'psi' && typeof s.value === 'number';
+    min && max ? `rango ${min}–${max}` : min ? `mín ${min}` : max ? `máx ${max}` : 'sin rango';
+  const esPresion = unidad === 'psi' && numero;
+  const datos = muestras(plantId, domainKey);
+  const plana = sinCambios(datos);
+  // Pie solo cuando hay algo que decir de la gráfica; el rango y el estado van en el label.
+  const pie = frozen
+    ? 'datos congelados'
+    : plana && !esPresion
+      ? 'sin cambios desde que abriste la app'
+      : null;
   return (
     <View
       style={styles.tira}
       accessible
-      accessibilityLabel={`${nombre}: ${valor}${typeof s.value === 'number' && unidad ? ` ${unidad}` : ''}, ${texto}. ${rango}`}
+      accessibilityLabel={`${nombre}: ${valor}${numero && unidad ? ` ${unidad}` : ''}, ${texto}. ${rango}${plana ? ', sin cambios desde que abriste la app' : ''}`}
     >
-      <View style={styles.tiraCabecera}>
-        <Text style={styles.tiraNombre} numberOfLines={2}>
-          {nombre}
+      <View style={styles.tiraLinea}>
+        <Ionicons name={icono} size={14} color={color} />
+        <Text style={styles.tiraNombre} numberOfLines={1}>
+          {abreviaturaCalidad(domainKey) ?? sinLado(nombre)}
         </Text>
-        <View style={styles.tiraEstado}>
-          <Ionicons name={icono} size={13} color={color} />
-          <Text style={[styles.tiraEstadoTexto, { color }]}>{texto}</Text>
-        </View>
+        <Text style={[styles.tiraValor, mal && { color: t.criticoTexto }]} numberOfLines={1}>
+          {valor}
+          {numero && unidad ? <Text style={styles.tiraUnidad}> {unidad}</Text> : null}
+        </Text>
       </View>
-      <Text
-        style={[
-          styles.tiraValor,
-          estado !== 'ok' && estado !== 'sin_dato' && { color: t.criticoTexto },
-        ]}
-      >
-        {valor}
-        {typeof s.value === 'number' && unidad ? (
-          <Text style={styles.tiraUnidad}> {unidad}</Text>
-        ) : null}
-      </Text>
       {esPresion ? (
         <Medidor v={s.value as number} t={t} />
-      ) : typeof s.value === 'number' ? (
-        <Tendencia
-          datos={muestras(plantId, domainKey)}
-          min={s.opMin}
-          max={s.opMax}
-          color={color}
-          t={t}
-        />
+      ) : numero ? (
+        <Tendencia datos={datos} min={s.opMin} max={s.opMax} color={color} t={t} />
       ) : null}
-      <Text style={styles.tiraPie}>
-        {esPresion
-          ? `${rango} · escala 0–120 psi`
-          : `${rango} · ${frozen ? 'datos congelados' : 'desde que abriste la app'}`}
-      </Text>
+      {pie && <Text style={styles.tiraPie}>{pie}</Text>}
     </View>
   );
 }
 
-/** Mini tendencia con la franja del rango operativo. Solo lo recibido en esta sesión. */
+/** Mini tendencia de 24 px con la franja del rango operativo. Solo lo recibido en esta sesión. */
 function Tendencia({
   datos,
   min,
@@ -279,6 +318,14 @@ function Tendencia({
   color: string;
   t: Paleta;
 }) {
+  // Todo igual (p. ej. 0,00 fijo): la línea iría pegada a un borde y no se vería; va al medio.
+  if (datos.length > 0 && datos.every((v) => v === datos[0])) {
+    return (
+      <Svg width="100%" height={HT} viewBox={`0 0 ${W} ${HT}`} preserveAspectRatio="none">
+        <Line x1={0} x2={W} y1={HT / 2} y2={HT / 2} stroke={color} strokeWidth={2} />
+      </Svg>
+    );
+  }
   const r = escala(datos, min, max);
   const banda =
     min !== undefined || max !== undefined
@@ -305,40 +352,46 @@ function Tendencia({
   );
 }
 
-/** Medidor 0–120 psi: arco con el valor y aguja. Fuera de escala, la aguja queda en el tope. */
+/**
+ * Medidor 0–120 psi: arco de fondo completo y arco lleno continuo desde 0 hasta el valor, con la
+ * aguja saliendo del centro del arco. Fuera de escala queda en el tope.
+ */
 function Medidor({ v, t }: { v: number; t: Paleta }) {
-  const a = Math.PI * (1 - Math.min(1, Math.max(0, v / 120)));
-  const ex = 80 + 58 * Math.cos(a);
-  const ey = 48 - 58 * Math.sin(a);
+  const f = Math.min(1, Math.max(0, v / 120));
+  const a = Math.PI * (1 - f);
+  const x = (r: number) => 50 + r * Math.cos(a);
+  const y = (r: number) => 46 - r * Math.sin(a);
   return (
-    <Svg width="100%" height={HT} viewBox={`0 0 ${W} 52`}>
-      <Path d="M22 48 A58 58 0 0 1 138 48" stroke={t.bordeSuave} strokeWidth={7} fill="none" />
-      <Path
-        d={`M22 48 A58 58 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`}
-        stroke={t.aguaSuperficie}
-        strokeWidth={7}
-        fill="none"
-      />
+    <Svg width="100%" height={HT} viewBox="0 0 100 52">
+      <Path d="M10 46 A40 40 0 0 1 90 46" stroke={t.bordeSuave} strokeWidth={8} fill="none" />
+      {f > 0 && (
+        <Path
+          d={`M10 46 A40 40 0 0 1 ${x(40).toFixed(2)} ${y(40).toFixed(2)}`}
+          stroke={t.aguaSuperficie}
+          strokeWidth={8}
+          fill="none"
+        />
+      )}
       <Line
-        x1={80}
-        y1={48}
-        x2={(80 + 46 * Math.cos(a)).toFixed(1)}
-        y2={(48 - 46 * Math.sin(a)).toFixed(1)}
+        x1={50}
+        y1={46}
+        x2={x(30)}
+        y2={y(30)}
         stroke={t.texto}
-        strokeWidth={2}
+        strokeWidth={2.5}
+        strokeLinecap="round"
       />
+      <Circle cx={50} cy={46} r={3.5} fill={t.texto} />
     </Svg>
   );
 }
 
 const useStyles = estilosConTema((t) => ({
-  raiz: { gap: 12, marginBottom: 12 },
+  raiz: { gap: 8, marginBottom: 12 },
   franja: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 6,
-    columnGap: 16,
+    gap: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
     backgroundColor: t.bannerFondo,
@@ -348,13 +401,22 @@ const useStyles = estilosConTema((t) => ({
   },
   franjaBadge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   franjaBadgeTexto: { fontFamily: Fonts.semibold, fontSize: 12, color: t.bannerTexto },
+  franjaBoton: { paddingHorizontal: 4, borderRadius: 4 },
+  franjaBotonTexto: {
+    fontFamily: Fonts.semibold,
+    fontSize: 13,
+    color: t.bannerTexto,
+    textDecorationLine: 'underline',
+  },
   franjaTexto: {
+    flex: 1,
+    minWidth: 0,
     fontFamily: Fonts.regular,
     fontSize: 13,
     color: t.bannerTexto,
     fontVariant: ['tabular-nums'],
   },
-  fila: { gap: 12 },
+  fila: { gap: 8 },
   filaEscritorio: { flexDirection: 'row', alignItems: 'stretch' },
   panel: {
     backgroundColor: t.superficie,
@@ -374,8 +436,16 @@ const useStyles = estilosConTema((t) => ({
   panelTitulo: { fontFamily: Fonts.semibold, fontSize: 13, color: t.texto },
   aside: { gap: 12 },
   asideEscritorio: { width: 340 },
-  estado: { gap: 6, minWidth: 220 },
+  asideAngosto: { width: 280 },
+  estado: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexWrap: 'wrap',
+    flexShrink: 1,
+  },
   barra: {
+    width: 120,
     flexDirection: 'row',
     gap: 2,
     height: 8,
@@ -383,41 +453,41 @@ const useStyles = estilosConTema((t) => ({
     overflow: 'hidden',
     backgroundColor: t.bordeSuave,
   },
-  leyenda: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  leyenda: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, flexShrink: 1 },
   leyendaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   leyendaTexto: { fontFamily: Fonts.medium, fontSize: 12, fontVariant: ['tabular-nums'] },
-  tiras: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
+  grupos: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
+  grupo: { gap: 2 },
+  grupoTitulo: {
+    fontFamily: Fonts.semibold,
+    fontSize: 12,
+    color: t.textoSec,
+    paddingHorizontal: 4,
+  },
+  tiras: { flexDirection: 'row', flexWrap: 'wrap' },
   celda: { padding: 4 },
-  celdaEscritorio: { width: '20%', minWidth: 190 },
-  celdaMovil: { width: '50%' },
   tira: {
     flex: 1,
     backgroundColor: t.superficie,
     borderWidth: 1,
     borderColor: t.bordeTarjeta,
     borderRadius: 8,
-    padding: 10,
-    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 3,
   },
-  tiraCabecera: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 6,
-  },
-  tiraNombre: { flex: 1, fontFamily: Fonts.regular, fontSize: 12, color: t.textoSec },
-  tiraEstado: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  tiraEstadoTexto: { fontFamily: Fonts.semibold, fontSize: 12 },
+  tiraLinea: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  tiraNombre: { flex: 1, minWidth: 0, fontFamily: Fonts.regular, fontSize: 12, color: t.textoSec },
   tiraValor: {
     fontFamily: Fonts.semibold,
-    fontSize: 22,
+    fontSize: 15,
     color: t.texto,
     fontVariant: ['tabular-nums'],
   },
-  tiraUnidad: { fontFamily: Fonts.regular, fontSize: 12, color: t.textoSec },
+  tiraUnidad: { fontFamily: Fonts.regular, fontSize: 11, color: t.textoSec },
   tiraPie: {
     fontFamily: Fonts.regular,
-    fontSize: 12,
+    fontSize: 11,
     color: t.textoSec,
     fontVariant: ['tabular-nums'],
   },

@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { SignalDto } from '@ptap/shared';
 import { Fonts } from '../constants/fonts';
@@ -7,7 +7,8 @@ import type { Paleta } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { conAlfa } from '../services/effects-prefs';
 import { estadoSenal } from '../services/card-look';
-import { directionFor } from '../services/signal-kind';
+import { abreviaturaCalidad, directionFor, ladoDe, nombreCalidad } from '../services/signal-kind';
+import Ionicons from './AppIcon';
 import type { TankView } from '../services/tanks';
 import { formatUnit } from '../services/units';
 import { wavePath } from './wave-path';
@@ -23,10 +24,12 @@ import { wavePath } from './wave-path';
 
 // Unidades del viewBox. Los instrumentos de cada lado van apilados en una columna para que el
 // dibujo sea angosto y el texto se lea a tamaño real en el panel.
-const COL = 150;
 const PAD = 16;
 const TANK_W = 140;
-const GAP = 70;
+// Hueco tanque–columna: cabe la etiqueta «máx 0,00». En compacto esa etiqueta pasa bajo el tanque
+// y el hueco se aprieta, para que el dibujo sea más angosto y el texto más grande.
+const GAP = 84;
+const huecoDe = (compacto: boolean) => (compacto ? 32 : GAP);
 const FILA = 76;
 const TOP = 40;
 
@@ -58,6 +61,41 @@ function instrumentos(entries: [string, SignalDto][], dir: 'inlet' | 'outlet'): 
       tag: key.includes('Flow') ? 'FIT' : 'PIT',
       num: `${dir === 'inlet' ? 'E' : 'S'}${/\d+$/.exec(key)?.[0] ?? '1'}`,
     }));
+}
+
+/** Textos del recuadro de un instrumento. En compacto no va el rango (lo muestran las tiras). */
+function textosInstrumento(i: Instrumento, compacto: boolean) {
+  const valor =
+    typeof i.s.value === 'number' ? `${fmt(i.s.value)} ${formatUnit(i.s.unit)}`.trim() : 'Sin dato';
+  const min = typeof i.s.opMin === 'number' ? fmt(i.s.opMin) : null;
+  const max = typeof i.s.opMax === 'number' ? fmt(i.s.opMax) : null;
+  const rango = compacto
+    ? null
+    : min && max
+      ? `rango ${min}–${max}`
+      : min
+        ? `mín ${min}`
+        : max
+          ? `máx ${max}`
+          : null;
+  return { valor, rango, fsValor: compacto ? 22 : 17 };
+}
+
+// SVG no mide texto antes de pintar: se estima con el ancho medio de Poppins (≈0,62 em, holgado)
+// para que el recuadro y la columna crezcan con el texto y nada se salga.
+const anchoTexto = (texto: string, fs: number) => texto.length * fs * 0.62;
+// Círculo con la etiqueta FIT/PIT. En compacto se omite (la unidad ya lo dice y va en el label
+// accesible) para que el dibujo sea más angosto y el texto se lea en 390 px.
+const CIRCULO = 48;
+const circuloDe = (compacto: boolean) => (compacto ? 0 : CIRCULO);
+
+/** Ancho de la columna de instrumentos de un lado: círculo + el recuadro más ancho. */
+function anchoColumna(lista: Instrumento[], compacto: boolean): number {
+  const cajas = lista.map((i) => {
+    const { valor, rango, fsValor } = textosInstrumento(i, compacto);
+    return Math.max(anchoTexto(valor, fsValor), rango ? anchoTexto(rango, 14) : 0) + 16;
+  });
+  return circuloDe(compacto) + Math.max(86, ...cajas);
 }
 
 /** Altura del agua y líneas del tanque. Sin máximo confirmado no se dibuja agua (sería inventada). */
@@ -96,110 +134,193 @@ export const DiagramaProceso = memo(function DiagramaProceso({
   entries,
   tanks,
   animar,
+  altoMax,
 }: {
   entries: [string, SignalDto][];
   tanks: readonly TankView[];
   animar: boolean;
+  /** Alto máximo en px (escritorio): el dibujo no crece más y se centra. */
+  altoMax?: number;
 }) {
   const { t } = useTheme();
+  // Ancho del PANEL (no del dibujo): decide el modo compacto. Si dependiera del dibujo, limitar
+  // su alto en escritorio lo volvería «angosto» y cambiaría el texto sin razón.
   const [ancho, setAncho] = useState(0);
   const ins = useMemo(() => instrumentos(entries, 'inlet'), [entries]);
   const outs = useMemo(() => instrumentos(entries, 'outlet'), [entries]);
 
-  const m = medidas(Math.max(ins.length, outs.length));
-  const H = m.h;
-  const leftW = PAD + COL;
-  const tanksW = tanks.length > 0 ? tanks.length * TANK_W + (tanks.length + 1) * GAP : 80;
-  const VBW = leftW + tanksW + COL + PAD;
-  const s = ancho / VBW;
-  const tankX = (j: number) => leftW + GAP + j * (TANK_W + GAP);
+  const calidad = useMemo(() => entries.filter(([k]) => nombreCalidad(k) !== null), [entries]);
   // En pantallas angostas el dibujo se reduce mucho: se agranda el texto y se omite el rango
   // (las tiras de señal de abajo lo muestran).
   const compacto = ancho > 0 && ancho < 480;
 
+  const m = medidas(Math.max(ins.length, outs.length));
+  const H = m.h;
+  const colIn = anchoColumna(ins, compacto);
+  const colOut = anchoColumna(outs, compacto);
+  const leftW = PAD + colIn;
+  const gap = huecoDe(compacto);
+  const tanksW = tanks.length > 0 ? tanks.length * TANK_W + (tanks.length + 1) * gap : 80;
+  const VBW = leftW + tanksW + colOut + PAD;
+  const dibujo = altoMax ? Math.min(ancho, (altoMax * VBW) / H) : ancho;
+  const s = dibujo / VBW;
+  const tankX = (j: number) => leftW + gap + j * (TANK_W + gap);
+
   return (
-    <View
-      style={{ width: '100%', aspectRatio: VBW / H }}
-      onLayout={(e) => setAncho(e.nativeEvent.layout.width)}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={resumenAccesible(ins, outs, tanks)}
-    >
-      <Svg width="100%" height="100%" viewBox={`0 0 ${VBW} ${H}`}>
-        <Path
-          d={`M${PAD} ${m.pipeY} H${VBW - PAD}`}
-          stroke={t.bordeSuave}
-          strokeWidth={6}
-          fill="none"
-        />
-        <SvgText
-          x={PAD}
-          y={m.pipeY + 22}
-          fontSize={compacto ? 18 : 13}
-          fill={t.textoSec}
-          fontFamily={Fonts.medium}
-        >
-          Entrada
-        </SvgText>
-        <SvgText
-          x={VBW - PAD}
-          y={m.pipeY + 22}
-          fontSize={compacto ? 18 : 13}
-          fill={t.textoSec}
-          fontFamily={Fonts.medium}
-          textAnchor="end"
-        >
-          Salida
-        </SvgText>
-        {ins.map((i, k) => (
-          <InstrumentoSvg
-            key={i.key}
-            i={i}
+    <View style={styles.raiz} onLayout={(e) => setAncho(e.nativeEvent.layout.width)}>
+      <View
+        style={{
+          width: dibujo > 0 ? dibujo : '100%',
+          aspectRatio: VBW / H,
+          alignSelf: 'center',
+        }}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={resumenAccesible(ins, outs, tanks)}
+      >
+        <Svg width="100%" height="100%" viewBox={`0 0 ${VBW} ${H}`}>
+          <Path
+            d={`M${PAD} ${m.pipeY} H${VBW - PAD}`}
+            stroke={t.bordeSuave}
+            strokeWidth={6}
+            fill="none"
+          />
+          <SvgText
             x={PAD}
-            fila={k}
-            pipeY={m.pipeY}
-            compacto={compacto}
-            t={t}
-          />
-        ))}
-        {outs.map((i, k) => (
-          <InstrumentoSvg
-            key={i.key}
-            i={i}
-            x={leftW + tanksW}
-            fila={k}
-            pipeY={m.pipeY}
-            compacto={compacto}
-            t={t}
-          />
-        ))}
-        {tanks.map((tank, j) => (
-          <TanqueSvg key={tank.id} tank={tank} x={tankX(j)} m={m} compacto={compacto} t={t} />
-        ))}
-      </Svg>
-      {s > 0 &&
-        tanks.map((tank, j) => {
-          const g = geometriaTanque(tank, m.bot);
-          if (!g) return null;
-          return (
-            <Agua
-              key={tank.id}
-              left={(tankX(j) + 2) * s}
-              top={g.agua * s}
-              width={(TANK_W - 4) * s}
-              height={(m.bot - 2 - g.agua) * s}
-              animar={animar}
+            y={m.pipeY + 22}
+            fontSize={compacto ? 18 : 15}
+            fill={t.textoSec}
+            fontFamily={Fonts.medium}
+          >
+            Entrada
+          </SvgText>
+          <SvgText
+            x={VBW - PAD}
+            y={m.pipeY + 22}
+            fontSize={compacto ? 18 : 15}
+            fill={t.textoSec}
+            fontFamily={Fonts.medium}
+            textAnchor="end"
+          >
+            Salida
+          </SvgText>
+          {ins.map((i, k) => (
+            <InstrumentoSvg
+              key={i.key}
+              i={i}
+              x={PAD}
+              ancho={colIn}
+              fila={k}
+              pipeY={m.pipeY}
+              compacto={compacto}
               t={t}
             />
-          );
-        })}
+          ))}
+          {outs.map((i, k) => (
+            <InstrumentoSvg
+              key={i.key}
+              i={i}
+              x={leftW + tanksW}
+              ancho={colOut}
+              fila={k}
+              pipeY={m.pipeY}
+              compacto={compacto}
+              t={t}
+            />
+          ))}
+          {tanks.map((tank, j) => (
+            <TanqueSvg key={tank.id} tank={tank} x={tankX(j)} m={m} compacto={compacto} t={t} />
+          ))}
+        </Svg>
+        {s > 0 &&
+          tanks.map((tank, j) => {
+            const g = geometriaTanque(tank, m.bot);
+            if (!g) return null;
+            return (
+              <Agua
+                key={tank.id}
+                left={(tankX(j) + 2) * s}
+                top={g.agua * s}
+                width={(TANK_W - 4) * s}
+                height={(m.bot - 2 - g.agua) * s}
+                animar={animar}
+                t={t}
+              />
+            );
+          })}
+      </View>
+      {calidad.length > 0 && <ChipsCalidad calidad={calidad} compacto={compacto} />}
     </View>
   );
 });
 
+/** Calidad del agua bajo Entrada y Salida: chips que ajustan su ancho al texto. */
+function ChipsCalidad({
+  calidad,
+  compacto,
+}: {
+  calidad: [string, SignalDto][];
+  compacto: boolean;
+}) {
+  const { t } = useTheme();
+  const lados = (['inlet', 'outlet'] as const)
+    .map((lado) => ({ lado, items: calidad.filter(([k]) => ladoDe(k) === lado) }))
+    .filter((g) => g.items.length > 0);
+  return (
+    <View style={styles.chipsBloque}>
+      {lados.map(({ lado, items }) => (
+        <View
+          key={lado}
+          style={[styles.chipsLado, compacto && styles.chipsColumna]}
+          accessibilityLabel={`Calidad del agua de ${lado === 'inlet' ? 'entrada' : 'salida'}`}
+        >
+          <Text style={[styles.chipsTitulo, { color: t.textoSec }]}>
+            {lado === 'inlet' ? 'Entrada' : 'Salida'}
+          </Text>
+          <View style={styles.chips}>
+            {items.map(([k, s]) => {
+              const { estado, texto } = estadoSenal(s);
+              const mal = estado !== 'ok' && estado !== 'sin_dato';
+              const unidad = formatUnit(s.unit);
+              const valor =
+                typeof s.value === 'number'
+                  ? // «pH 7,10 pH» repetiría el nombre.
+                    `${fmt(s.value)} ${unidad === 'pH' ? '' : unidad}`.trim()
+                  : 'sin dato';
+              return (
+                <View
+                  key={k}
+                  accessible
+                  accessibilityLabel={`${s.label ?? nombreCalidad(k)}: ${valor}, ${texto}`}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: mal ? t.bannerFondo : t.fila,
+                      borderColor: mal ? t.critico : t.bordeTarjeta,
+                    },
+                  ]}
+                >
+                  {mal && <Ionicons name="close-circle" size={12} color={t.criticoTexto} />}
+                  <Text style={[styles.chipNombre, { color: mal ? t.criticoTexto : t.textoSec }]}>
+                    {abreviaturaCalidad(k)}
+                  </Text>
+                  <Text style={[styles.chipValor, { color: mal ? t.criticoTexto : t.texto }]}>
+                    {valor}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function InstrumentoSvg({
   i,
   x,
+  ancho,
   fila,
   pipeY,
   compacto,
@@ -207,6 +328,7 @@ function InstrumentoSvg({
 }: {
   i: Instrumento;
   x: number;
+  ancho: number;
   fila: number;
   pipeY: number;
   compacto: boolean;
@@ -214,44 +336,43 @@ function InstrumentoSvg({
 }) {
   const { estado } = estadoSenal(i.s);
   const mal = estado !== 'ok' && estado !== 'sin_dato';
-  const valor =
-    typeof i.s.value === 'number' ? `${fmt(i.s.value)} ${formatUnit(i.s.unit)}`.trim() : 'Sin dato';
-  const min = typeof i.s.opMin === 'number' ? fmt(i.s.opMin) : null;
-  const max = typeof i.s.opMax === 'number' ? fmt(i.s.opMax) : null;
-  const rango = min && max ? `rango ${min}–${max}` : min ? `mín ${min}` : max ? `máx ${max}` : null;
-  const conRango = rango !== null && !compacto;
+  const { valor, rango, fsValor } = textosInstrumento(i, compacto);
+  const conRango = rango !== null;
   const borde = mal ? t.critico : estado === 'ok' ? t.enVivo : t.bordeControl;
   const y0 = TOP + 10 + fila * FILA;
-  const cx = x + 22;
+  const circulo = circuloDe(compacto);
+  const cx = circulo ? x + 22 : x + 12;
   const cy = y0 + 26;
-  const caja = { x: x + 48, y: y0 + 4, w: COL - 48, h: 46 };
+  const caja = { x: x + circulo, y: y0 + 4, w: ancho - circulo, h: 46 };
   return (
     <>
       {fila === 0 && (
         <Line x1={cx} x2={cx} y1={cy} y2={pipeY} stroke={t.bordeControl} strokeDasharray="3 3" />
       )}
-      <Circle cx={cx} cy={cy} r={20} fill={t.superficie} stroke={borde} strokeWidth={2} />
-      <SvgText
-        x={cx}
-        y={compacto ? cy + 5 : cy - 2}
-        fontSize={compacto ? 16 : 11}
-        fontFamily={Fonts.semibold}
-        textAnchor="middle"
-        fill={t.textoSec}
-      >
-        {i.tag}
-      </SvgText>
-      {!compacto && (
-        <SvgText
-          x={cx}
-          y={cy + 11}
-          fontSize={11}
-          textAnchor="middle"
-          fill={t.textoSec}
-          fontFamily={Fonts.regular}
-        >
-          {i.num}
-        </SvgText>
+      {circulo > 0 && (
+        <>
+          <Circle cx={cx} cy={cy} r={20} fill={t.superficie} stroke={borde} strokeWidth={2} />
+          <SvgText
+            x={cx}
+            y={cy - 2}
+            fontSize={12}
+            fontFamily={Fonts.semibold}
+            textAnchor="middle"
+            fill={t.textoSec}
+          >
+            {i.tag}
+          </SvgText>
+          <SvgText
+            x={cx}
+            y={cy + 11}
+            fontSize={12}
+            textAnchor="middle"
+            fill={t.textoSec}
+            fontFamily={Fonts.regular}
+          >
+            {i.num}
+          </SvgText>
+        </>
       )}
       <Rect
         x={caja.x}
@@ -265,7 +386,7 @@ function InstrumentoSvg({
       <SvgText
         x={caja.x + caja.w / 2}
         y={conRango ? caja.y + 20 : caja.y + (compacto ? 31 : 29)}
-        fontSize={compacto ? 22 : 17}
+        fontSize={fsValor}
         fontFamily={Fonts.semibold}
         textAnchor="middle"
         fill={mal ? t.bannerTexto : t.texto}
@@ -276,7 +397,7 @@ function InstrumentoSvg({
         <SvgText
           x={caja.x + caja.w / 2}
           y={caja.y + 38}
-          fontSize={12}
+          fontSize={14}
           textAnchor="middle"
           fill={mal ? t.bannerTexto : t.textoSec}
           fontFamily={Fonts.regular}
@@ -307,7 +428,15 @@ function TanqueSvg({
   const volumen = tank.volumeM3 !== null ? `${fmt(tank.volumeM3)} m³` : null;
   const nota = g === null ? 'capacidad sin confirmar' : g.rebose ? 'sobre el máximo' : null;
   const cx = x + TANK_W / 2;
-  const etiqueta = compacto ? 15 : 12;
+  const limites =
+    compacto && g
+      ? [
+          tank.levelOpMin !== null ? `mín ${fmt(tank.levelOpMin)}` : null,
+          `máx ${fmt(tank.levelOpMax as number)}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : null;
   // Etiquetas de mín/máx fuera del tanque (a la derecha): dentro quedarían bajo el agua.
   const lineaLimite = (y: number, texto: string) => (
     <>
@@ -320,15 +449,17 @@ function TanqueSvg({
         strokeWidth={2}
         strokeDasharray="6 4"
       />
-      <SvgText
-        x={x + TANK_W + 6}
-        y={y + 4}
-        fontSize={etiqueta}
-        fill={t.alerta}
-        fontFamily={Fonts.regular}
-      >
-        {texto}
-      </SvgText>
+      {!compacto && (
+        <SvgText
+          x={x + TANK_W + 6}
+          y={y + 4}
+          fontSize={15}
+          fill={t.alerta}
+          fontFamily={Fonts.semibold}
+        >
+          {texto}
+        </SvgText>
+      )}
     </>
   );
   return (
@@ -363,16 +494,16 @@ function TanqueSvg({
       >
         {`${tank.name} · ${nivel}`}
       </SvgText>
-      {(nota || (!compacto && volumen)) && (
+      {(nota || limites || (!compacto && volumen)) && (
         <SvgText
           x={cx}
           y={m.bot + (compacto ? 46 : 42)}
-          fontSize={compacto ? 17 : 12}
+          fontSize={compacto ? 17 : 14}
           textAnchor="middle"
           fill={nota && mal ? t.criticoTexto : t.textoSec}
           fontFamily={nota ? Fonts.semibold : Fonts.regular}
         >
-          {[nota, compacto ? null : volumen].filter(Boolean).join(' · ')}
+          {[nota, limites, compacto ? null : volumen].filter(Boolean).join(' · ')}
         </SvgText>
       )}
     </>
@@ -492,6 +623,23 @@ function Agua({
 }
 
 const styles = StyleSheet.create({
+  raiz: { gap: 8 },
+  chipsBloque: { gap: 6 },
+  chipsLado: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chipsColumna: { flexDirection: 'column', alignItems: 'flex-start', gap: 4 },
+  chipsTitulo: { fontFamily: Fonts.medium, fontSize: 12, width: 52 },
+  chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  chipNombre: { fontFamily: Fonts.regular, fontSize: 12 },
+  chipValor: { fontFamily: Fonts.semibold, fontSize: 12, fontVariant: ['tabular-nums'] },
   agua: { position: 'absolute', overflow: 'hidden', borderTopWidth: 1.5 },
   ola: { position: 'absolute', left: 0, top: -6, height: 10 },
   burbuja: { position: 'absolute', bottom: 4 },

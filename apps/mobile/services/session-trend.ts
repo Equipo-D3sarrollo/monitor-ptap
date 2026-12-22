@@ -52,10 +52,26 @@ export function yDe(v: number, [lo, hi]: [number, number], h: number): number {
 }
 
 /** Trazo SVG de la serie: de izquierda a derecha, ocupando todo el ancho `w`. */
-export function rutaTendencia(datos: readonly number[], rango: [number, number], w: number, h: number): string {
+export function rutaTendencia(
+  datos: readonly number[],
+  rango: [number, number],
+  w: number,
+  h: number,
+): string {
   if (datos.length === 0) return '';
   if (datos.length === 1) return `M0 ${yDe(datos[0], rango, h).toFixed(1)} H${w}`;
   return datos
-    .map((v, i) => `${i === 0 ? 'M' : 'L'}${((i / (datos.length - 1)) * w).toFixed(1)} ${yDe(v, rango, h).toFixed(1)}`)
+    .map(
+      (v, i) =>
+        `${i === 0 ? 'M' : 'L'}${((i / (datos.length - 1)) * w).toFixed(1)} ${yDe(v, rango, h).toFixed(1)}`,
+    )
     .join(' ');
+}
+
+/**
+ * Dos o más lecturas y todas iguales (p. ej. un caudal en 0,00 desde que se abrió la app). Con una
+ * sola lectura aún no se puede decir que no cambió.
+ */
+export function sinCambios(datos: readonly number[]): boolean {
+  return datos.length > 1 && datos.every((v) => v === datos[0]);
 }

@@ -5,8 +5,8 @@
  * - `operativo`: elevación, halo y conteo corto; sin inclinación.
  * - `reducido`: el tablero de siempre, sin efectos nuevos.
  *
- * Solo la web pinta efectos. Android usa SIEMPRE `reducido`: el piloto no cambia el APK ni su
- * rendimiento en equipos de gama baja. «Reducir movimiento» del sistema también fuerza `reducido`.
+ * Solo la web pinta efectos de tarjeta. Android usa SIEMPRE `reducido` para ellos; lo único que
+ * anima allí es el agua del diagrama (`animaAgua`). «Reducir movimiento» del sistema apaga todo.
  */
 export type NivelEfectos = 'cine' | 'operativo' | 'reducido';
 
@@ -32,6 +32,11 @@ export function nivelEfectivo(
   return plataforma !== 'web' || reducirMovimiento ? 'reducido' : pref;
 }
 
+/** El agua del diagrama se anima en web y Android, salvo «Reducido» o «reducir movimiento». */
+export function animaAgua(pref: NivelEfectos, reducirMovimiento: boolean): boolean {
+  return pref !== 'reducido' && !reducirMovimiento;
+}
+
 /** Parámetros de cada nivel. Un solo sitio para ajustarlos. */
 export interface ParametrosFx {
   /** Sombra de elevación: desplazamiento vertical y difuminado, en px. 0 = sin sombra extra. */
@@ -48,9 +53,30 @@ export interface ParametrosFx {
 }
 
 export const FX: Record<NivelEfectos, ParametrosFx> = {
-  cine: { elevacionY: 10, elevacionBlur: 28, halo: 18, inclinacion: 6, conteoMs: 700, cilindro: true },
-  operativo: { elevacionY: 4, elevacionBlur: 14, halo: 10, inclinacion: 0, conteoMs: 300, cilindro: true },
-  reducido: { elevacionY: 0, elevacionBlur: 0, halo: 0, inclinacion: 0, conteoMs: 0, cilindro: false },
+  cine: {
+    elevacionY: 10,
+    elevacionBlur: 28,
+    halo: 18,
+    inclinacion: 6,
+    conteoMs: 700,
+    cilindro: true,
+  },
+  operativo: {
+    elevacionY: 4,
+    elevacionBlur: 14,
+    halo: 10,
+    inclinacion: 0,
+    conteoMs: 300,
+    cilindro: true,
+  },
+  reducido: {
+    elevacionY: 0,
+    elevacionBlur: 0,
+    halo: 0,
+    inclinacion: 0,
+    conteoMs: 0,
+    cilindro: false,
+  },
 };
 
 /** `#RRGGBB` + opacidad → `rgba(...)`, para sombras y halos hechos con los tokens del tema. */
@@ -62,18 +88,26 @@ export function conAlfa(hex: string, alfa: number): string {
 /**
  * Experiencia del tablero: `inmersiva` (tarjetas grandes con efectos) u `operacional` (tablero
  * compacto tipo SCADA: alarmas, diagrama de proceso y tiras de señal). Se elige aparte del tema y
- * se guarda igual. Sin valor guardado: web inmersiva, Android operacional.
+ * se guarda igual. Sin valor guardado: operacional en web y Android (la inmersiva nueva es la fase 3;
+ * mientras tanto, elegirla muestra el operacional con un aviso).
  */
 export type Experiencia = 'inmersiva' | 'operacional';
 
 export const CLAVE_EXPERIENCIA = 'aquora.experiencia';
 
 export const OPCIONES_DE_EXPERIENCIA: { id: Experiencia; etiqueta: string; detalle: string }[] = [
-  { id: 'inmersiva', etiqueta: 'Inmersiva', detalle: 'Tarjetas grandes por señal y por tanque.' },
-  { id: 'operacional', etiqueta: 'Operacional', detalle: 'Alarmas, proceso y señales en una sola pantalla.' },
+  {
+    id: 'inmersiva',
+    etiqueta: 'Inmersiva',
+    detalle: 'En desarrollo: por ahora se ve el operacional.',
+  },
+  {
+    id: 'operacional',
+    etiqueta: 'Operacional',
+    detalle: 'Alarmas, proceso y señales en una sola pantalla.',
+  },
 ];
 
-export function leerExperiencia(raw: string | null | undefined, plataforma: string): Experiencia {
-  if (raw === 'inmersiva' || raw === 'operacional') return raw;
-  return plataforma === 'web' ? 'inmersiva' : 'operacional';
+export function leerExperiencia(raw: string | null | undefined): Experiencia {
+  return raw === 'inmersiva' ? raw : 'operacional';
 }
