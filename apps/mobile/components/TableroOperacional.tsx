@@ -6,7 +6,7 @@ import Ionicons from './AppIcon';
 import { DashboardWorkspace, RecentActivity } from './DashboardWorkspace';
 import { ChipsCalidad, DiagramaProceso } from './DiagramaProceso';
 import { ProcesoTarjetas } from './ProcesoTarjetas';
-import { GemeloPlanta } from './GemeloPlanta';
+import { GemeloPlanta, hayWebGL } from './GemeloPlanta';
 import { PanelVidrio } from './PanelVidrio';
 import { DEGRADADO_MEDIDOR, INMERSIVO } from '../constants/inmersivo';
 import { useCountUp } from '../hooks/useCountUp';
@@ -70,7 +70,7 @@ export const TableroOperacional = memo(function TableroOperacional({
   animar: boolean;
   inmersiva?: boolean;
 }) {
-  const { t, nombre } = useTheme();
+  const { t, nombre, animarAgua } = useTheme();
   const v = INMERSIVO[nombre];
   const compactas = entries.length > MAX_TIRAS_NORMALES;
   const porFila = inmersiva && !compactas ? POR_FILA_INMERSIVA : POR_FILA;
@@ -91,9 +91,11 @@ export const TableroOperacional = memo(function TableroOperacional({
   })).filter((g) => g.items.length > 0);
   const lecturas = resumenLecturas(entries, tanks);
   const movil = ancho < ANCHO_MOVIL;
-  // Móvil, o 3+ tanques en escritorio: en una sola línea los tanques se apretaban y sus etiquetas
-  // se montaban. Bloques de Entrada/Salida y una tarjeta por tanque.
-  const enTarjetas = movil || tanks.length >= 3;
+  // Gemelo 3D en la experiencia inmersiva de escritorio web, con cualquier número de tanques. Con
+  // «Reducido», «reducir movimiento» o sin WebGL, igual que en operacional y en
+  // móvil, 3+ tanques van en tarjetas: en una sola línea plana sus etiquetas se montaban.
+  const gemelo3D = inmersiva && !movil && animarAgua && hayWebGL();
+  const enTarjetas = movil || (tanks.length >= 3 && !gemelo3D);
   const chipsCalidad = hayCalidad && (!inmersiva || !compactas) && (
     <ChipsCalidad
       calidad={entries.filter(([k]) => nombreCalidad(k) !== null)}

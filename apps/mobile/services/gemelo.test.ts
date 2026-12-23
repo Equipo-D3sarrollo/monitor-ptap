@@ -4,6 +4,7 @@ import type { SignalDto } from '@ptap/shared';
 import {
   agregarOnda,
   capacidadSinConfirmar,
+  colocarEtiquetas,
   etiquetasInstrumentos,
   rayas,
   alturaOnda,
@@ -12,7 +13,9 @@ import {
   nivelTanque,
   ritmoFlujo,
   VIDA_ONDA,
+  type Caja,
   type Onda,
+  type Ubicacion,
 } from './gemelo';
 import type { TankView } from './tanks';
 
@@ -103,4 +106,33 @@ test('capacidadSinConfirmar y rayas: rayas dentro del rectángulo', () => {
     assert.ok(nums[k + 1] >= 20 && nums[k + 1] <= 80, `y ${nums[k + 1]}`);
   }
   assert.ok(nums.length > 10);
+});
+
+test('etiquetas del gemelo 3D: ninguna se cruza y se reserva el espacio que usan', () => {
+  const cruzan = (a: Ubicacion & Caja, b: Ubicacion & Caja) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const caja = { w: 130, h: 44 };
+  // 6 tanques apretados en 900 px, 2 instrumentos de entrada casi a la misma altura, 1 de salida.
+  const tanques = [300, 360, 420, 480, 540, 600].map((x) => ({ x, y: 200, caja }));
+  const izq = [
+    { y: 250, caja: { w: 120, h: 40 } },
+    { y: 255, caja: { w: 120, h: 40 } },
+  ];
+  const der = [{ y: 250, caja: { w: 120, h: 40 } }];
+  const r = colocarEtiquetas(tanques, izq, der, 900, 420);
+  const todas = [
+    ...r.tanques.map((u) => ({ ...u, ...caja })),
+    ...r.izq.map((u) => ({ ...u, w: 120, h: 40 })),
+    ...r.der.map((u) => ({ ...u, w: 120, h: 40 })),
+  ];
+  for (let a = 0; a < todas.length; a++)
+    for (let b = a + 1; b < todas.length; b++) assert.equal(cruzan(todas[a], todas[b]), false);
+  // Ninguna etiqueta de tanque invade las columnas de los instrumentos.
+  for (const u of r.tanques) {
+    assert.ok(u.x >= r.reserva.izq && u.x + caja.w <= 900 - r.reserva.der);
+    assert.ok(200 - u.y <= r.reserva.arriba); // cabe en lo reservado sobre los techos
+  }
+  assert.ok(r.reserva.arriba > 2 * 44); // hicieron falta varias filas
+  // Sin instrumentos: sin columnas.
+  assert.equal(colocarEtiquetas(tanques, [], [], 900, 420).reserva.izq, 6);
 });

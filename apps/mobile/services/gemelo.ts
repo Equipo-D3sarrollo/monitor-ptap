@@ -118,3 +118,87 @@ export function alturaOnda(d: number, edad: number, amp: number): number {
   const frente = d - VEL_ONDA * edad;
   return amp * Math.exp(-edad * 1.2) * Math.exp(-(frente * frente) / 4) * Math.cos(frente * 2.2);
 }
+
+/** Tamaño en px de una etiqueta HTML del gemelo 3D. */
+export interface Caja {
+  w: number;
+  h: number;
+}
+/** Esquina superior izquierda, en px sobre el lienzo. */
+export interface Ubicacion {
+  x: number;
+  y: number;
+}
+
+const SEPARACION = 8;
+const GUIA = 14;
+const BORDE = 6;
+
+/**
+ * Coloca las etiquetas del gemelo 3D sin que se crucen:
+ *  - instrumentos de entrada en una columna a la izquierda y los de salida a la derecha, cada uno a
+ *    la altura de su baliza, empujados hacia abajo si se tocan;
+ *  - una por tanque, centrada sobre su techo y dentro del hueco entre las columnas; si choca con la
+ *    vecina sube a la fila siguiente (alturas alternas).
+ * Devuelve también el espacio que hace falta sobre los techos y a cada lado, para que la escena
+ * encuadre los tanques dentro de lo que queda libre.
+ */
+export function colocarEtiquetas(
+  tanques: readonly { x: number; y: number; caja: Caja }[],
+  izq: readonly { y: number; caja: Caja }[],
+  der: readonly { y: number; caja: Caja }[],
+  ancho: number,
+  alto: number,
+): {
+  tanques: Ubicacion[];
+  izq: Ubicacion[];
+  der: Ubicacion[];
+  reserva: { arriba: number; izq: number; der: number };
+} {
+  const columnaDe = (l: readonly { caja: Caja }[]) =>
+    l.length ? Math.max(...l.map((e) => e.caja.w)) + BORDE + SEPARACION : BORDE;
+  const colIzq = columnaDe(izq);
+  const colDer = columnaDe(der);
+
+  const columna = (lista: readonly { y: number; caja: Caja }[], xDe: (w: number) => number) => {
+    const out: Ubicacion[] = [];
+    const orden = lista.map((e, i) => ({ ...e, i })).sort((a, b) => a.y - b.y);
+    let fondo = -Infinity;
+    for (const e of orden) {
+      const y = Math.max(e.y - e.caja.h / 2, fondo + SEPARACION, BORDE);
+      out[e.i] = { x: xDe(e.caja.w), y };
+      fondo = y + e.caja.h;
+    }
+    // Si el bloque se sale por abajo, sube entero (sin pasar del borde de arriba).
+    const exceso = fondo - (alto - BORDE);
+    const subir = orden.length ? Math.min(exceso, out[orden[0].i].y - BORDE) : 0;
+    if (subir > 0) out.forEach((u) => (u.y -= subir));
+    return out;
+  };
+
+  const hMax = Math.max(0, ...tanques.map((t) => t.caja.h));
+  const techo = Math.min(...tanques.map((t) => t.y));
+  const filas: [number, number][][] = [];
+  const pT: Ubicacion[] = [];
+  const orden = tanques.map((t, i) => ({ ...t, i })).sort((a, b) => a.x - b.x);
+  for (const t of orden) {
+    const w = t.caja.w;
+    const x = Math.max(colIzq, Math.min(t.x - w / 2, ancho - colDer - w));
+    let f = 0;
+    while (filas[f]?.some(([a, b]) => x < b + SEPARACION && x + w > a - SEPARACION)) f++;
+    (filas[f] ??= []).push([x, x + w]);
+    // Alineadas por abajo dentro de su fila.
+    pT[t.i] = { x, y: techo - GUIA - t.caja.h - f * (hMax + SEPARACION) };
+  }
+  const n = filas.length;
+  return {
+    tanques: pT,
+    izq: columna(izq, () => BORDE),
+    der: columna(der, (w) => ancho - BORDE - w),
+    reserva: {
+      arriba: n ? GUIA + n * hMax + (n - 1) * SEPARACION + BORDE : BORDE,
+      izq: colIzq,
+      der: colDer,
+    },
+  };
+}

@@ -17,10 +17,17 @@ export interface DatosEscena {
   tanques: {
     nivel: { agua: number; max: number; min: number | null; rebose: boolean } | null;
     alarma: boolean;
+    /** Hay lectura pero no máximo confirmado: vidrio esmerilado, sin agua dibujada. */
+    esmerilado: boolean;
   }[];
   balizas: { lado: 'inlet' | 'outlet'; estado: EstadoBaliza }[];
   ritmoEntrada: number;
   ritmoSalida: number;
+}
+
+export interface Anclas {
+  balizas: { x: number; y: number }[];
+  tanques: { x: number; y: number }[];
 }
 
 export interface Escena {
@@ -28,14 +35,17 @@ export interface Escena {
   tema(oscuro: boolean): void;
   animar(si: boolean): void;
   mover(x: number, y: number): void;
-  /** Posición en px (sobre el canvas) de cada ancla: primero las balizas, luego los tanques. */
-  alCuadro(fn: (anclas: { x: number; y: number }[]) => void): void;
+  /** Espacio en px que ocupan las etiquetas (arriba y columnas): la cámara encuadra en el resto. */
+  reservar(m: { arriba?: number; izq?: number; der?: number }): void;
+  /** Posición en px (sobre el canvas) de cada baliza y del techo de cada tanque, en cada cuadro. */
+  alCuadro(fn: (anclas: Anclas) => void): void;
   destruir(): void;
 }
 
 const FONDO_AGUA = 0.3;
 const ALTO_AGUA = 4.2;
-const DECK_X = 8.6;
+/** Radio del tanque según cuántos hay (índice = cantidad). */
+const RADIO = [2, 2, 1.5, 1.2, 1.05, 0.95, 0.9];
 export const COLOR = {
   oscuro: {
     ok: 0x3ddc97,
@@ -92,59 +102,94 @@ export function crearEscena(
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   r.shadowMap.enabled = true;
-  r.shadowMap.type = THREE.PCFSoftShadowMap;
+  r.shadowMap.type = THREE.PCFShadowMap;
 
   const S = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+  // Lente larga: con varios tanques, los de los extremos no se ven inclinados.
+  const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 400);
   const hemi = new THREE.HemisphereLight(0x9fd8ff, 0x061022, 0.6);
   S.add(hemi);
-  const foco = new THREE.SpotLight(0xffffff, 1.2, 60, 0.55, 0.6);
+
+  // --- Reparto: tanques en fila (arco suave con 4+), radio según cuántos son. ---
+  const nT = inicial.tanques.length;
+  const n = Math.max(1, nT);
+  const R = RADIO[Math.min(n, RADIO.length - 1)];
+  const paso = 2 * R + 0.9;
+  const xs = Array.from({ length: nT }, (_, j) => (j - (n - 1) / 2) * paso);
+  const mitad = ((n - 1) / 2) * paso || 1;
+  const arco = n >= 4 ? 1.1 : 0;
+  // Los del centro un poco más atrás: el arco abraza a la cámara.
+  const zs = xs.map((x) => -arco * (1 - (x / mitad) ** 2));
+  const entradas = inicial.balizas.filter((b) => b.lado === 'inlet').length;
+  const salidas = inicial.balizas.length - entradas;
+  const lado = (k: number) => (k ? Math.max(3, 1.2 + k * 1.3) : 0);
+  const izq = nT ? xs[0] - R : -1;
+  const der = nT ? xs[nT - 1] + R : 1;
+  const xIn = izq - lado(entradas);
+  const xOut = der + lado(salidas);
+  const Y = 0.7;
+  const zDetras = (j: number) => (nT ? zs[j] - R - 0.55 : 0);
+  const zIn = zDetras(0);
+  const zOut = zDetras(nT - 1);
+
+  const DX = Math.max(-xIn, xOut, der + 1, -izq + 1) + 0.8;
+  const zMin = Math.min(zIn, zOut, ...xs.map((_, j) => zDetras(j))) - 0.8;
+  const zMax = Math.max(0, ...zs.map((z) => z + R)) + 2.2;
+  const mDeck = new THREE.MeshStandardMaterial({ metalness: 0.3, roughness: 0.8 });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(2 * DX, 0.4, zMax - zMin), mDeck);
+  deck.position.set(0, -0.2, (zMin + zMax) / 2);
+  deck.receiveShadow = true;
+  S.add(deck);
+  const mBorde = new THREE.LineBasicMaterial();
+  const borde = new THREE.LineSegments(new THREE.EdgesGeometry(deck.geometry), mBorde);
+  borde.position.copy(deck.position);
+  S.add(borde);
+
+  const foco = new THREE.SpotLight(0xffffff, 1.2, 80, Math.min(1, Math.atan((DX + 2) / 16)), 0.6);
   foco.position.set(6, 16, 10);
   foco.castShadow = true;
   foco.shadow.mapSize.set(1024, 1024);
   S.add(foco);
 
-  const mDeck = new THREE.MeshStandardMaterial({ metalness: 0.3, roughness: 0.8 });
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(18, 0.4, 7), mDeck);
-  deck.position.y = -0.2;
-  deck.receiveShadow = true;
-  S.add(deck);
-  // Filo luminoso de la plataforma: solo las aristas, no una tapa encima.
-  const mBorde = new THREE.LineBasicMaterial();
-  const borde = new THREE.LineSegments(new THREE.EdgesGeometry(deck.geometry), mBorde);
-  borde.position.copy(deck.position);
-  S.add(borde);
+  // --- Colector: entrada → detrás de cada tanque → salida. Sin entrada, empieza en los tanques. ---
   const mTubo = new THREE.MeshStandardMaterial({ metalness: 0.7, roughness: 0.3 });
+  const puntos: THREE.Vector3[] = [];
+  if (entradas) puntos.push(new THREE.Vector3(xIn, Y, zIn));
+  xs.forEach((x, j) => puntos.push(new THREE.Vector3(x, Y, zDetras(j))));
+  if (salidas) puntos.push(new THREE.Vector3(xOut, Y, zOut));
+  if (!nT && puntos.length === 2) puntos.splice(1, 0, new THREE.Vector3(0, Y, 0));
+  const curva =
+    puntos.length >= 2 ? new THREE.CatmullRomCurve3(puntos, false, 'centripetal') : null;
+  if (curva) {
+    const tubo = new THREE.Mesh(
+      new THREE.TubeGeometry(curva, 48 * puntos.length, 0.26, 20, false),
+      mTubo,
+    );
+    tubo.castShadow = true;
+    S.add(tubo);
+  }
+  // Ramal corto de cada tanque al colector.
+  xs.forEach((x, j) => {
+    const largo = zs[j] - R + 0.1 - zDetras(j);
+    const ramal = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, largo, 16), mTubo);
+    ramal.rotation.x = Math.PI / 2;
+    ramal.position.set(x, Y, zDetras(j) + largo / 2);
+    S.add(ramal);
+  });
 
-  // Tanques repartidos en el centro; el radio baja si hay varios.
-  const n = Math.max(1, inicial.tanques.length);
-  const R = n === 1 ? 2 : n === 2 ? 1.5 : 1.1;
-  const paso = 2 * R + 1;
-  const xs = Array.from({ length: inicial.tanques.length }, (_, j) => (j - (n - 1) / 2) * paso);
-  const izq = xs.length ? xs[0] - R : -1;
-  const der = xs.length ? xs[xs.length - 1] + R : 1;
-
-  const tuberia = (a: number, b: number) => {
-    if (b - a <= 0.05) return;
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, b - a, 24), mTubo);
-    p.rotation.z = Math.PI / 2;
-    p.position.set((a + b) / 2, 0.7, 0);
-    p.castShadow = true;
-    S.add(p);
-  };
-  tuberia(-DECK_X, izq);
-  tuberia(der, DECK_X);
-  for (let j = 0; j + 1 < xs.length; j++) tuberia(xs[j] + R, xs[j + 1] - R);
-
-  // Partículas en las tuberías de entrada y salida.
-  const flujo = (a: number, b: number) => {
-    const N = 36;
-    const g = new THREE.BufferGeometry();
-    const arr = new Float32Array(N * 3);
-    const fases = Array.from({ length: N }, () => Math.random());
-    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    const pts = new THREE.Points(
-      g,
+  // Partículas a lo largo del colector. Antes del primer tanque corren al ritmo de la entrada,
+  // después del último al de la salida, y entre tanques al mayor de los dos.
+  const tramos = Math.max(1, puntos.length - 1);
+  const tPrimero = entradas ? 1 / tramos : 0;
+  const tUltimo = salidas ? 1 - 1 / tramos : 1;
+  const NP = curva ? 30 * tramos : 0;
+  const gFlujo = new THREE.BufferGeometry();
+  const aFlujo = new Float32Array(NP * 3);
+  const fases = Array.from({ length: NP }, () => Math.random());
+  gFlujo.setAttribute('position', new THREE.BufferAttribute(aFlujo, 3));
+  S.add(
+    new THREE.Points(
+      gFlujo,
       new THREE.PointsMaterial({
         color: 0xbff2ff,
         size: 0.12,
@@ -152,24 +197,20 @@ export function crearEscena(
         opacity: 0.85,
         depthWrite: false,
       }),
-    );
-    S.add(pts);
-    return { a, b, fases, g, arr };
-  };
-  const flujos = [flujo(-DECK_X, izq), flujo(der, DECK_X)];
+    ),
+  );
+  const pFlujo = new THREE.Vector3();
 
-  // Balizas: postes con cabeza luminosa, repartidas sobre su tubería.
+  // --- Balizas: sobre su tubería, delante del colector. ---
   const repartir = (cuantas: number, a: number, b: number) =>
     Array.from({ length: cuantas }, (_, k) => a + ((k + 0.5) / cuantas) * (b - a));
-  const entradas = inicial.balizas.filter((b) => b.lado === 'inlet').length;
-  const salidas = inicial.balizas.length - entradas;
   const posBalizas = [
-    ...repartir(entradas, -DECK_X + 1, izq - 0.8),
-    ...repartir(salidas, der + 0.8, DECK_X - 1),
+    ...repartir(entradas, xIn + 0.6, izq - 0.6).map((x) => new THREE.Vector3(x, 0, zIn + 1.3)),
+    ...repartir(salidas, der + 0.6, xOut - 0.6).map((x) => new THREE.Vector3(x, 0, zOut + 1.3)),
   ];
-  const cabezas = posBalizas.map((x) => {
+  const cabezas = posBalizas.map((p) => {
     const g = new THREE.Group();
-    g.position.set(x, 0, 1.2);
+    g.position.copy(p);
     const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 12), mTubo);
     poste.position.y = 0.8;
     g.add(poste);
@@ -185,7 +226,7 @@ export function crearEscena(
     return { m, luz };
   });
 
-  // Tanques.
+  // --- Tanques ---
   const caus = texturaCausticas();
   const mVidrio = new THREE.MeshStandardMaterial({
     color: 0xbfe6ff,
@@ -194,12 +235,31 @@ export function crearEscena(
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const tanques = xs.map((x) => {
-    const vidrio = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 4.4, 72, 1, true), mVidrio);
-    vidrio.position.set(x, 2.4, 0);
+  // Sin altura confirmada: vidrio esmerilado opaco, sin agua (no hay escala de la que sacarla).
+  const mEsmerilado = new THREE.MeshStandardMaterial({
+    color: 0xd6e4ee,
+    transparent: true,
+    roughness: 0.95,
+    metalness: 0,
+    emissive: 0x9fb8cc,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const tanques = xs.map((x, j) => {
+    const z = zs[j];
+    const gVidrio = new THREE.CylinderGeometry(R, R, 4.4, 72, 1, true);
+    const vidrio = new THREE.Mesh(gVidrio, mVidrio);
+    vidrio.position.set(x, 2.4, z);
     S.add(vidrio);
+    const esmerilado = new THREE.Mesh(gVidrio, mEsmerilado);
+    esmerilado.position.copy(vidrio.position);
+    S.add(esmerilado);
+    const tapa = new THREE.Mesh(new THREE.CircleGeometry(R, 72), mEsmerilado);
+    tapa.rotation.x = -Math.PI / 2;
+    tapa.position.set(x, 4.6, z);
+    S.add(tapa);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.25, R + 0.35, 0.3, 72), mTubo);
-    base.position.set(x, 0.15, 0);
+    base.position.set(x, 0.15, z);
     base.castShadow = true;
     S.add(base);
     const mAgua = new THREE.MeshStandardMaterial({
@@ -211,7 +271,7 @@ export function crearEscena(
       opacity: 0.8,
     });
     const agua = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.08, R - 0.08, 1, 72), mAgua);
-    agua.position.x = x;
+    agua.position.set(x, 0, z);
     S.add(agua);
     const sg = new THREE.RingGeometry(0.01, R - 0.1, 72, 10);
     sg.rotateX(-Math.PI / 2);
@@ -227,7 +287,7 @@ export function crearEscena(
         side: THREE.DoubleSide,
       }),
     );
-    sup.position.x = x;
+    sup.position.set(x, 0, z);
     S.add(sup);
     const espuma = new THREE.Mesh(
       new THREE.TorusGeometry(R - 0.12, 0.09, 10, 96),
@@ -239,7 +299,7 @@ export function crearEscena(
       }),
     );
     espuma.rotation.x = Math.PI / 2;
-    espuma.position.x = x;
+    espuma.position.set(x, 0, z);
     S.add(espuma);
     const anillo = (color: number, grueso: number, radio: number) => {
       const m = new THREE.Mesh(
@@ -247,7 +307,7 @@ export function crearEscena(
         new THREE.MeshBasicMaterial({ color, transparent: true }),
       );
       m.rotation.x = Math.PI / 2;
-      m.position.x = x;
+      m.position.set(x, 0, z);
       S.add(m);
       return m;
     };
@@ -256,10 +316,10 @@ export function crearEscena(
     const aviso = anillo(0xff5a61, 0.07, R + 0.15);
     aviso.position.y = 4.6;
     const alarma = new THREE.PointLight(0xff5a61, 1.5, 12);
-    alarma.position.set(x, 5.2, 0);
+    alarma.position.set(x, 5.2, z);
     S.add(alarma);
 
-    const NB = 60;
+    const NB = Math.round(60 * (R / 2) ** 2) + 20;
     const bg = new THREE.BufferGeometry();
     const barr = new Float32Array(NB * 3);
     bg.setAttribute('position', new THREE.BufferAttribute(barr, 3));
@@ -303,6 +363,10 @@ export function crearEscena(
 
     return {
       x,
+      z,
+      vidrio,
+      esmerilado,
+      tapa,
       mAgua,
       agua,
       sg,
@@ -325,6 +389,76 @@ export function crearEscena(
     };
   });
 
+  // --- Encuadre: la cámara se aleja lo justo para que tanques, balizas y tuberías quepan en el
+  // hueco que dejan las etiquetas (arriba y columnas a los lados), y se centra en ese hueco. ---
+  const encuadre: THREE.Vector3[] = [
+    ...xs.flatMap((x, j) =>
+      [0, 4.6].flatMap((y) => [
+        new THREE.Vector3(x - R, y, zs[j]),
+        new THREE.Vector3(x + R, y, zs[j]),
+        new THREE.Vector3(x, y, zs[j] + R),
+      ]),
+    ),
+    ...posBalizas.flatMap((p) => [
+      new THREE.Vector3(p.x - 0.45, 1.95, p.z),
+      new THREE.Vector3(p.x + 0.45, 0, p.z),
+    ]),
+    ...puntos.map((p) => p.clone()),
+  ];
+  const centro = new THREE.Box3().setFromPoints(encuadre).getCenter(new THREE.Vector3());
+  const DIR = new THREE.Vector3(0, 0.36, 1).normalize();
+  const camBase = new THREE.Vector3();
+  let reserva = { arriba: 70, izq: 8, der: 8, abajo: 8 };
+  const v = new THREE.Vector3();
+  const encuadrar = () => {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h) return;
+    cam.clearViewOffset();
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+    const anchoLibre = Math.max(60, w - reserva.izq - reserva.der);
+    const altoLibre = Math.max(60, h - reserva.arriba - reserva.abajo);
+    const medir = (D: number) => {
+      cam.position.copy(centro).addScaledVector(DIR, D);
+      cam.lookAt(centro);
+      cam.updateMatrixWorld();
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      for (const p of encuadre) {
+        v.copy(p).project(cam);
+        const px = ((v.x + 1) / 2) * w;
+        const py = ((1 - v.y) / 2) * h;
+        x0 = Math.min(x0, px);
+        x1 = Math.max(x1, px);
+        y0 = Math.min(y0, py);
+        y1 = Math.max(y1, py);
+      }
+      return { x0, x1, y0, y1 };
+    };
+    let cerca = 4;
+    let lejos = 300;
+    for (let k = 0; k < 26; k++) {
+      const D = (cerca + lejos) / 2;
+      const b = medir(D);
+      if (b.x1 - b.x0 <= anchoLibre && b.y1 - b.y0 <= altoLibre) lejos = D;
+      else cerca = D;
+    }
+    const b = medir(lejos);
+    camBase.copy(cam.position);
+    // Corre la imagen para que el contenido quede en el centro del hueco libre.
+    cam.setViewOffset(
+      w,
+      h,
+      (b.x0 + b.x1) / 2 - (reserva.izq + anchoLibre / 2),
+      (b.y0 + b.y1) / 2 - (reserva.arriba + altoLibre / 2),
+      w,
+      h,
+    );
+  };
+
   let datos = inicial;
   let t = 0;
   let mx = 0;
@@ -332,8 +466,7 @@ export function crearEscena(
   let animando = false;
   let raf = 0;
   let ultimo = 0;
-  let alCuadro: ((a: { x: number; y: number }[]) => void) | null = null;
-  const v = new THREE.Vector3();
+  let alCuadro: ((a: Anclas) => void) | null = null;
 
   const aplicarDatos = () => {
     const c = colores();
@@ -345,7 +478,11 @@ export function crearEscena(
       cab.luz.color.set(c[b.estado]);
     });
     tanques.forEach((k, j) => {
-      const nv = datos.tanques[j]?.nivel ?? null;
+      const d = datos.tanques[j];
+      const nv = d?.nivel ?? null;
+      const esm = !!d?.esmerilado;
+      k.vidrio.visible = !esm;
+      k.esmerilado.visible = k.tapa.visible = esm;
       const alto = nv ? Math.max(0.02, ALTO_AGUA * nv.agua) : 0;
       k.agua.visible = k.sup.visible = k.espuma.visible = k.pBurbujas.visible = !!nv && alto > 0.02;
       k.agua.scale.y = alto;
@@ -357,7 +494,7 @@ export function crearEscena(
       if (nv && nv.min !== null) k.anilloMin.position.y = FONDO_AGUA + ALTO_AGUA * nv.min;
       const rebose = !!nv?.rebose;
       k.aviso.visible = k.derrame.visible = rebose;
-      k.alarma.visible = rebose || !!datos.tanques[j]?.alarma;
+      k.alarma.visible = rebose || !!d?.alarma;
     });
   };
   let oscuroActual = oscuro;
@@ -369,6 +506,9 @@ export function crearEscena(
     mBorde.color.set(c.borde);
     hemi.intensity = oscuroActual ? 0.6 : 1.1;
     mVidrio.opacity = oscuroActual ? 0.16 : 0.28;
+    mEsmerilado.opacity = oscuroActual ? 0.5 : 0.7;
+    mEsmerilado.color.set(oscuroActual ? 0xa9bfd2 : 0xe4edf4);
+    mEsmerilado.emissiveIntensity = oscuroActual ? 0.22 : 0.08;
     aplicarDatos();
   };
 
@@ -377,61 +517,67 @@ export function crearEscena(
     const h = canvas.clientHeight;
     if (!w || !h) return;
     r.setSize(w, h, false);
-    cam.aspect = w / h;
-    cam.updateProjectionMatrix();
+    encuadrar();
   };
 
   const cuadro = (dt: number) => {
     t += dt;
-    cam.position.set(mx * 1.6, 6.2 - my * 1.2, 15 + (n > 2 ? 2 : 0));
-    cam.lookAt(0, 2.1, 0);
+    // Paralaje suave del ratón alrededor del encuadre.
+    cam.position.set(camBase.x + mx * 0.6, camBase.y - my * 0.4, camBase.z);
+    cam.lookAt(centro);
     const pulso = animando ? 0.5 + 0.5 * Math.sin(t * 3.4) : 1;
 
     datos.balizas.forEach((b, k) => {
       const cab = cabezas[k];
       if (cab) cab.m.emissiveIntensity = b.estado === 'mal' ? 0.4 + 0.8 * pulso : 0.9;
     });
-    [datos.ritmoEntrada, datos.ritmoSalida].forEach((ritmo, i) => {
-      const f = flujos[i];
-      const largo = f.b - f.a;
-      f.fases.forEach((p, k) => {
-        if (ritmo > 0) f.fases[k] = (p + (dt * (0.5 + 2.5 * ritmo)) / Math.max(1, largo)) % 1;
-        f.arr[k * 3] = f.a + f.fases[k] * largo;
-        f.arr[k * 3 + 1] = 0.7 + 0.12 * Math.sin(k * 2.3);
-        f.arr[k * 3 + 2] = 0.12 * Math.cos(k * 1.7);
+    if (curva) {
+      fases.forEach((p, k) => {
+        const ritmo =
+          p < tPrimero
+            ? datos.ritmoEntrada
+            : p > tUltimo
+              ? datos.ritmoSalida
+              : Math.max(datos.ritmoEntrada, datos.ritmoSalida);
+        if (ritmo > 0) fases[k] = (p + (dt * (0.15 + 0.6 * ritmo)) / tramos) % 1;
+        curva.getPoint(fases[k], pFlujo);
+        aFlujo[k * 3] = pFlujo.x;
+        aFlujo[k * 3 + 1] = pFlujo.y + 0.12 * Math.sin(k * 2.3);
+        aFlujo[k * 3 + 2] = pFlujo.z + 0.12 * Math.cos(k * 1.7);
       });
-      f.g.attributes.position.needsUpdate = true;
-    });
+      gFlujo.attributes.position.needsUpdate = true;
+    }
 
     caus.offset.set(t * 0.03, t * 0.045);
     tanques.forEach((k) => {
-      if (!k.agua.visible) return;
-      const pos = k.sg.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = k.sg0[i * 3];
-        const z = k.sg0[i * 3 + 2];
-        const d = Math.hypot(x, z);
-        pos.setY(
-          i,
-          0.09 * Math.sin(d * 3.2 - t * 3) +
-            0.04 * Math.sin(x * 2.6 + t * 2.2) +
-            0.03 * Math.cos(z * 3.1 - t * 1.6),
-        );
+      if (k.agua.visible) {
+        const pos = k.sg.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = k.sg0[i * 3];
+          const z = k.sg0[i * 3 + 2];
+          const d = Math.hypot(x, z);
+          pos.setY(
+            i,
+            0.09 * Math.sin(d * 3.2 - t * 3) +
+              0.04 * Math.sin(x * 2.6 + t * 2.2) +
+              0.03 * Math.cos(z * 3.1 - t * 1.6),
+          );
+        }
+        pos.needsUpdate = true;
+        k.sg.computeVertexNormals();
+        k.sup.position.y = k.sup0;
+        k.espuma.position.y = k.sup0 + 0.04 * Math.sin(t * 3);
+        k.espuma.scale.set(1 + 0.02 * Math.sin(t * 2.4), 1 + 0.02 * Math.cos(t * 2.1), 1);
+        k.mAgua.emissiveIntensity = 0.55 + 0.15 * Math.sin(t * 2.1);
+        const altoB = Math.max(0.1, k.sup0 - 0.45);
+        k.burbujas.forEach((b, i) => {
+          const ph = (b[2] + t * 0.18 * b[3]) % 1;
+          k.barr[i * 3] = k.x + b[0] + 0.05 * Math.sin(t * 3 + i);
+          k.barr[i * 3 + 1] = 0.45 + ph * altoB;
+          k.barr[i * 3 + 2] = k.z + b[1];
+        });
+        k.bg.attributes.position.needsUpdate = true;
       }
-      pos.needsUpdate = true;
-      k.sg.computeVertexNormals();
-      k.sup.position.y = k.sup0;
-      k.espuma.position.y = k.sup0 + 0.04 * Math.sin(t * 3);
-      k.espuma.scale.set(1 + 0.02 * Math.sin(t * 2.4), 1 + 0.02 * Math.cos(t * 2.1), 1);
-      k.mAgua.emissiveIntensity = 0.55 + 0.15 * Math.sin(t * 2.1);
-      const altoB = Math.max(0.1, k.sup0 - 0.45);
-      k.burbujas.forEach((b, i) => {
-        const ph = (b[2] + t * 0.18 * b[3]) % 1;
-        k.barr[i * 3] = k.x + b[0] + 0.05 * Math.sin(t * 3 + i);
-        k.barr[i * 3 + 1] = 0.45 + ph * altoB;
-        k.barr[i * 3 + 2] = b[1];
-      });
-      k.bg.attributes.position.needsUpdate = true;
       if (k.derrame.visible) {
         (k.aviso.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.65 * pulso;
         k.aviso.position.y = Math.min(4.6, k.sup0 + 0.1);
@@ -441,7 +587,7 @@ export function crearEscena(
           const r0 = R + 0.02 + ph * 0.35;
           k.darr[i * 3] = k.x + Math.cos(q[0]) * r0;
           k.darr[i * 3 + 1] = k.sup0 + 0.05 - ph * ph * k.sup0;
-          k.darr[i * 3 + 2] = Math.sin(q[0]) * r0;
+          k.darr[i * 3 + 2] = k.z + Math.sin(q[0]) * r0;
         });
         k.dg.attributes.position.needsUpdate = true;
       }
@@ -451,15 +597,15 @@ export function crearEscena(
     if (alCuadro) {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
-      const proy = (x: number, y: number, z: number) => {
-        v.set(x, y, z).project(cam);
+      const proy = (p: THREE.Vector3) => {
+        v.copy(p).project(cam);
         return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
       };
-      // Alturas alternas: dos instrumentos vecinos no se tapan las etiquetas.
-      alCuadro([
-        ...posBalizas.map((x, k) => proy(x, k % 2 ? 3.4 : 2.1, 1.2)),
-        ...xs.map((x) => proy(x, 5, 0)),
-      ]);
+      alCuadro({
+        balizas: posBalizas.map((p) => proy(v.set(p.x, 1.7, p.z))),
+        // Techo del tanque, del lado de la cámara: ahí apunta la línea guía.
+        tanques: xs.map((x, j) => proy(v.set(x, 4.6, zs[j]))),
+      });
     }
   };
 
@@ -468,7 +614,8 @@ export function crearEscena(
     if (!animando || document.hidden) return;
     const dt = ultimo ? Math.min(0.05, (ahora - ultimo) / 1000) : 1 / 60;
     ultimo = ahora;
-    cuadro(dt);
+    // Pantalla inactiva (Tabs la deja montada e `inert` detrás de la activa): no se dibuja.
+    if (!canvas.closest('[inert]')) cuadro(dt);
     raf = requestAnimationFrame(bucle);
   };
   const arrancar = () => {
@@ -516,6 +663,11 @@ export function crearEscena(
       if (!animando) return;
       mx = x;
       my = y;
+    },
+    reservar(m) {
+      reserva = { ...reserva, ...m };
+      encuadrar();
+      if (!animando) cuadro(0);
     },
     alCuadro(fn) {
       alCuadro = fn;
