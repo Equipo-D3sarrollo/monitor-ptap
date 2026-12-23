@@ -56,7 +56,7 @@ export default function TableroScreen() {
   // Mini tendencias de sesión: idempotente por `sequence`, así que basta llamarlo en cada render.
   if (snapshot) registrarSnapshot(snapshot);
 
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const tanqueAnchoCompleto = width < 600;
   const singleColumn = width < 600;
   const previstas = senalesPrevistas(snapshot?.expectedSignals).lecturas;
@@ -168,7 +168,7 @@ export default function TableroScreen() {
           />
         }
       >
-        <View style={styles.scrollHeader}>
+        <View style={[styles.scrollHeader, width >= 768 && height < 800 && { marginBottom: 6 }]}>
           {/* Encabezado de operación: nombre (abre "Elegir planta" si es Admin), estado y cifras clave. */}
           <TableroHeader
             plantName={snapshot?.displayName ?? selectedPlant.name}

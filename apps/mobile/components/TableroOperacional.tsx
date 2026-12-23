@@ -42,6 +42,8 @@ const ANCHO_ESCRITORIO = 1024;
 const POR_FILA = 6;
 const POR_FILA_INMERSIVA = 5;
 /** Con más señales que esto, las tiras pasan a compactas (6 por fila) para caber en 1440×900. */
+/** Por debajo de este alto de ventana (escritorio) se quita aire vertical. */
+const ALTO_COMPACTO = 800;
 const MAX_TIRAS_NORMALES = 8;
 const WEB = Platform.OS === 'web';
 const LADOS = [
@@ -73,8 +75,10 @@ export const TableroOperacional = memo(function TableroOperacional({
   const porFila = inmersiva && !compactas ? POR_FILA_INMERSIVA : POR_FILA;
   const Panel = inmersiva ? PanelVidrio : View;
   const styles = useStyles();
-  const ancho = useWindowDimensions().width;
+  const { width: ancho, height: alto } = useWindowDimensions();
   const escritorio = ancho >= ANCHO_ESCRITORIO;
+  // Escritorio bajo (p. ej. 1366×768): menos aire para que las tiras quepan sin scroll.
+  const bajo = escritorio && alto < ALTO_COMPACTO;
   const [verTodas, setVerTodas] = useState(false);
   const [verAlarmas, setVerAlarmas] = useState(false);
   const alarmas = alarmasDe(entries, tanks);
@@ -100,11 +104,12 @@ export const TableroOperacional = memo(function TableroOperacional({
   );
 
   return (
-    <View style={styles.raiz}>
+    <View style={[styles.raiz, bajo && { gap: 6 }]}>
       {alarmas.length > 0 && (
         <View
           style={[
             styles.franja,
+            bajo && { paddingVertical: 5 },
             inmersiva && {
               backgroundColor: v.alertaFondo,
               borderColor: v.alertaLinea,
@@ -148,7 +153,13 @@ export const TableroOperacional = memo(function TableroOperacional({
       )}
 
       <View style={[styles.fila, escritorio && styles.filaEscritorio]}>
-        <Panel style={[inmersiva ? styles.panelVidrio : styles.panel, styles.proceso]}>
+        <Panel
+          style={[
+            inmersiva ? styles.panelVidrio : styles.panel,
+            styles.proceso,
+            bajo && { padding: 10, gap: 6 },
+          ]}
+        >
           <View style={styles.panelCabecera}>
             <Text style={styles.panelTitulo} accessibilityRole="header">
               Proceso · {entries.length} señales · {tanks.length}{' '}

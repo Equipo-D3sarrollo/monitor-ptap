@@ -9,6 +9,7 @@ import { PlantPickerTrigger } from './PlantPicker';
 
 /** Controles en fila para escritorio y apilados en pantallas estrechas. */
 const KPI_MIN_WIDTH = 768;
+const ALTO_COMPACTO = 800;
 
 export interface HeaderKpi {
   key: string;
@@ -38,8 +39,10 @@ export function TableroHeader({
 }) {
   const { t } = useTheme();
   const styles = useStyles();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= KPI_MIN_WIDTH;
+  // Escritorio bajo (p. ej. 1366×768): nombre y estado en una sola línea para que quepan las tiras.
+  const bajo = wide && height < ALTO_COMPACTO;
   const tone = status ? (status.tone === 'ok' ? t.enVivo : t.integracion) : t.integracion;
   const toneText = status?.tone === 'ok' ? t.enVivo : t.textoSec;
   // "Sin datos desde…" ya lleva su hora; a "En vivo"/"Estable" se le añade la del último cambio.
@@ -47,17 +50,25 @@ export function TableroHeader({
     status?.online && lastChangeAt ? ` · último cambio ${formatSince(lastChangeAt)}` : '';
 
   return (
-    <View style={[styles.header, wide ? styles.headerWide : styles.headerNarrow]}>
-      <View style={[styles.content, wide && styles.contentWide]}>
-        <View style={styles.identity}>
-          <View style={styles.brandBar} accessible={false}>
-            <View style={[styles.brandSeg, { flex: 55, backgroundColor: t.marca }]} />
-            <View style={[styles.brandSeg, { flex: 30, backgroundColor: t.marcaVerde }]} />
-            <View style={[styles.brandSeg, { flex: 15, backgroundColor: t.marcaAmarillo }]} />
-          </View>
+    <View
+      style={[
+        styles.header,
+        wide ? styles.headerWide : styles.headerNarrow,
+        bajo && styles.headerBajo,
+      ]}
+    >
+      <View style={[styles.content, wide && styles.contentWide, bajo && styles.contentBajo]}>
+        <View style={[styles.identity, bajo && styles.identityBajo]}>
+          {!bajo && (
+            <View style={styles.brandBar} accessible={false}>
+              <View style={[styles.brandSeg, { flex: 55, backgroundColor: t.marca }]} />
+              <View style={[styles.brandSeg, { flex: 30, backgroundColor: t.marcaVerde }]} />
+              <View style={[styles.brandSeg, { flex: 15, backgroundColor: t.marcaAmarillo }]} />
+            </View>
+          )}
           <PlantPickerTrigger
             name={plantName}
-            textStyle={wide ? styles.nameWide : styles.nameNarrow}
+            textStyle={bajo ? styles.nameBajo : wide ? styles.nameWide : styles.nameNarrow}
           />
           <View
             style={styles.statusRow}
@@ -120,6 +131,7 @@ const useStyles = estilosConTema((t) => ({
     overflow: 'hidden',
   },
   headerWide: { paddingHorizontal: 32, paddingTop: 20, paddingBottom: 24 },
+  headerBajo: { paddingTop: 6, paddingBottom: 6 },
   headerNarrow: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 20 },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   controlsNarrow: { alignItems: 'flex-end', gap: 6 },
@@ -130,10 +142,13 @@ const useStyles = estilosConTema((t) => ({
     alignItems: 'flex-end',
     justifyContent: 'space-between',
   },
+  contentBajo: { alignItems: 'center' },
+  identityBajo: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   identity: { gap: 6, flex: 1, minWidth: 160 },
   brandBar: { flexDirection: 'row', width: 64, height: 4, borderRadius: 2, overflow: 'hidden' },
   brandSeg: { height: '100%' },
   nameWide: { fontSize: 28, lineHeight: 38 },
+  nameBajo: { fontSize: 20, lineHeight: 30 },
   nameNarrow: { fontSize: 22, lineHeight: 30 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statusText: { fontFamily: Fonts.regular, fontSize: 14, color: t.textoSec, flexShrink: 1 },
