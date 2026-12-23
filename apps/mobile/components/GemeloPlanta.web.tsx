@@ -20,7 +20,7 @@ const ANCHO_MIN_3D = 460;
 const fmt = (n: number) =>
   n.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function hayWebGL() {
+export function hayWebGL() {
   try {
     const c = document.createElement('canvas');
     return !!(c.getContext('webgl2') ?? c.getContext('webgl'));

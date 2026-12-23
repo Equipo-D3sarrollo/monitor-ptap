@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import Ionicons from './AppIcon';
+import { PanelPlantas } from './PanelPlantas';
 import Svg, { Path } from './WaterVector';
 import { useQuery } from '@tanstack/react-query';
 import { PLANTS, usePlant, type PlantOption } from '../context/PlantContext';
@@ -63,6 +64,8 @@ export function PlantPickerPanel() {
   const styles = useStyles();
   const { canSwitchPlant } = usePlant();
   if (!canSwitchPlant) return null;
+  // Web: panel con mapa 3D de la red, filtros con conteo y lista con mini tanques.
+  if (!NATIVE) return <PanelPlantas />;
   return (
     <View style={styles.panel} role="region" aria-label="Plantas">
       <View style={styles.panelHead}>
@@ -426,7 +429,12 @@ const useStyles = estilosConTema((t, nombre) => ({
     marginBottom: 14,
   },
   panelTitle: { fontFamily: Fonts.semibold, fontSize: 18, color: t.texto },
-  panelCount: { fontFamily: Fonts.regular, fontSize: 13, color: t.textoSec, fontVariant: ['tabular-nums'] },
+  panelCount: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
+    color: t.textoSec,
+    fontVariant: ['tabular-nums'],
+  },
 
   trigger: {
     flexDirection: 'row',

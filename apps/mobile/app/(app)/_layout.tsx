@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import Ionicons from '../../components/AppIcon';
 import { LogoAquora } from '../../components/LogoAquora';
+import { NavCabecera } from '../../components/NavCabecera';
 import { Fonts, usePoppins } from '../../constants/fonts';
 import { useAuth } from '../../context/AuthContext';
 import { usePlant } from '../../context/PlantContext';
@@ -31,8 +32,18 @@ import { navigationItems } from '../../services/navigation-menu';
 import { ROLE_LABELS, ROLE_COLORS, type AuthUser } from '@ptap/shared';
 import { estilosConTema, useTheme } from '../../context/ThemeContext';
 
-/** Desde este ancho las pestañas pasan a una barra lateral (como el panel de plantas del tablero). */
+/**
+ * Desde este ancho la navegación deja la barra inferior: en web pasa a pestañas en la cabecera
+ * (junto al logo); en Android, a la barra lateral de siempre.
+ */
 const SIDEBAR_MIN_WIDTH = 1024;
+const WEB = Platform.OS === 'web';
+
+/** Web de escritorio: pestañas en la cabecera en lugar del riel lateral. */
+function useNavArriba(): boolean {
+  const ancho = useWindowDimensions().width;
+  return WEB && ancho >= SIDEBAR_MIN_WIDTH;
+}
 
 function MainScene({ children }: { children: ReactNode }) {
   const styles = useStyles();
@@ -87,6 +98,21 @@ function HeaderTitle() {
   const ancho = useWindowDimensions().width;
   const wide = ancho >= 700;
   const { experiencia } = useTheme();
+  const navArriba = useNavArriba();
+  // El logo ya va a la izquierda, junto a las pestañas: aquí solo la planta.
+  if (navArriba)
+    return (
+      <View
+        style={styles.titleRow}
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={`Planta ${selectedPlant.name}`}
+      >
+        <Text style={styles.titlePlant} numberOfLines={1}>
+          / <Text style={styles.titlePlantName}>{selectedPlant.name}</Text>
+        </Text>
+      </View>
+    );
   // Bajo 400 px los 5 botones de la derecha dejan ~40 px: la palabra «Aquora» se montaba en la lupa.
   const soloMarca = experiencia === 'inmersiva' || ancho < 400;
   return (
@@ -144,6 +170,22 @@ function AlertBell() {
         )}
       </View>
     </TouchableOpacity>
+  );
+}
+
+/** Menú, y en escritorio web también el logo y las pestañas de módulos. */
+function HeaderLeft({ onMenu }: { onMenu: () => void }) {
+  const navArriba = useNavArriba();
+  const { user } = useAuth();
+  const styles = useStyles();
+  // Móvil y Android: solo el menú, como siempre.
+  if (!navArriba) return <MenuButton onPress={onMenu} />;
+  return (
+    <View style={styles.headerLeft}>
+      <MenuButton onPress={onMenu} />
+      <LogoAquora />
+      {user?.role !== 'civil' && <NavCabecera />}
+    </View>
   );
 }
 
@@ -348,7 +390,10 @@ export default function AppLayout() {
   // Poppins para los componentes del tablero; si falla la carga se sigue con la fuente del sistema.
   const [fontsLoaded, fontError] = usePoppins();
   const isCivil = user?.role === 'civil';
-  const sidebar = useWindowDimensions().width >= SIDEBAR_MIN_WIDTH;
+  const ancho = useWindowDimensions().width;
+  // Riel lateral solo en Android ancho; en web de escritorio las pestañas van en la cabecera.
+  const navArriba = WEB && ancho >= SIDEBAR_MIN_WIDTH;
+  const sidebar = !WEB && ancho >= SIDEBAR_MIN_WIDTH;
 
   // Las opciones solo cambian al adaptar o contraer la navegación. `setMenuMode` es estable,
   // y los conteos viven ahora dentro de `<AlertBell/>` y `<MenuButton/>`, no aquí. La planta vive
@@ -364,7 +409,7 @@ export default function AppLayout() {
       headerTitleStyle: { fontFamily: Fonts.semibold, fontSize: 17, color: t.texto },
       headerLeft: () => (
         <HeaderFocusGroup>
-          <MenuButton onPress={() => setMenuMode('navigation')} />
+          <HeaderLeft onMenu={() => setMenuMode('navigation')} />
         </HeaderFocusGroup>
       ),
       headerRight: () => (
@@ -432,11 +477,12 @@ export default function AppLayout() {
           tabBarLabelPosition: sidebar ? 'beside-icon' : 'below-icon',
           tabBarShowLabel: !sidebar || !navigationCollapsed,
           tabBarActiveBackgroundColor: sidebar ? t.seleccionado : undefined,
-          tabBarStyle: isCivil
-            ? { display: 'none' }
-            : sidebar
-              ? [styles.rail, navigationCollapsed && styles.railCollapsed]
-              : styles.bottomBar,
+          tabBarStyle:
+            isCivil || navArriba
+              ? { display: 'none' }
+              : sidebar
+                ? [styles.rail, navigationCollapsed && styles.railCollapsed]
+                : styles.bottomBar,
           tabBarItemStyle: sidebar ? styles.railItem : styles.bottomItem,
           tabBarBackground: sidebar
             ? () => (
@@ -633,6 +679,8 @@ const useStyles = estilosConTema((t) => ({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
   titleBrand: { fontFamily: Fonts.semibold, fontSize: 17, color: t.texto },
   titlePlant: { fontFamily: Fonts.regular, fontSize: 15, color: t.textoSec, flexShrink: 1 },
+  titlePlantName: { fontFamily: Fonts.semibold, color: t.texto },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 18, paddingRight: 8 },
   // Etiquetas junto al icono en escritorio; navegación inferior en móvil.
   rail: {
     width: 220,

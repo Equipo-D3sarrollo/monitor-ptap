@@ -36,7 +36,7 @@ export interface Escena {
 const FONDO_AGUA = 0.3;
 const ALTO_AGUA = 4.2;
 const DECK_X = 8.6;
-const COLOR = {
+export const COLOR = {
   oscuro: {
     ok: 0x3ddc97,
     mal: 0xff5a61,
