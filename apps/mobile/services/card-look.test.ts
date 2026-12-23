@@ -5,6 +5,7 @@ import {
   AUTONOMIA_CRITICA_H,
   FRACCION_CRITICA,
   alarmasDe,
+  estadoBreve,
   estadoCorto,
   anomalyBanner,
   estadoSenal,
@@ -221,4 +222,11 @@ test('card-look: la franja de alarmas lista TODAS las señales fuera de rango y 
 test('estadoCorto: símbolo + texto, sin depender solo del color', () => {
   assert.equal(estadoCorto({ value: 0, opMin: 4 } as never), '▼ Bajo mín.');
   assert.equal(estadoCorto({ value: null } as never), '? Sin dato');
+});
+
+test('estadoBreve: símbolo + una palabra para la tira compacta', () => {
+  assert.equal(estadoBreve({ value: 0, opMin: 4 } as never), '▼ Bajo');
+  assert.equal(estadoBreve({ value: 9, opMax: 5 } as never), '▲ Alto');
+  assert.equal(estadoBreve({ value: 3, opMin: 1, opMax: 5 } as never), '● OK');
+  assert.equal(estadoBreve({ value: null } as never), '? Sin dato');
 });

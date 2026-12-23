@@ -227,3 +227,17 @@ export function estadoCorto(s: SignalDto): string {
   const { estado, texto } = estadoSenal(s);
   return `${SIMBOLO[estado]} ${texto}`;
 }
+
+const BREVE: Record<EstadoSenal, string> = {
+  ok: 'OK',
+  bajo: 'Bajo',
+  sobre: 'Alto',
+  fuera: 'Fuera',
+  sin_dato: 'Sin dato',
+};
+
+/** Estado en una palabra para la tira compacta: junto al valor sin cortarlo (el label lleva el texto completo). */
+export function estadoBreve(s: SignalDto): string {
+  const { estado } = estadoSenal(s);
+  return `${SIMBOLO[estado]} ${BREVE[estado]}`;
+}

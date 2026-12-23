@@ -1,5 +1,5 @@
 import { memo, useId, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import type { SignalDto } from '@ptap/shared';
 import Ionicons from './AppIcon';
@@ -13,7 +13,13 @@ import { FX } from '../services/effects-prefs';
 import { Fonts } from '../constants/fonts';
 import type { Paleta } from '../constants/theme';
 import { anilloFoco, enfocado, estilosConTema, useTheme } from '../context/ThemeContext';
-import { alarmasDe, estadoCorto, estadoSenal, type EstadoSenal } from '../services/card-look';
+import {
+  alarmasDe,
+  estadoBreve,
+  estadoCorto,
+  estadoSenal,
+  type EstadoSenal,
+} from '../services/card-look';
 import { escala, muestras, rutaTendencia, sinCambios, yDe } from '../services/session-trend';
 import type { DashboardSummary } from '../services/signal-groups';
 import type { TankView } from '../services/tanks';
@@ -35,6 +41,9 @@ const fmt = (n: number) =>
 const ANCHO_ESCRITORIO = 1024;
 const POR_FILA = 6;
 const POR_FILA_INMERSIVA = 5;
+/** Con más señales que esto, las tiras pasan a compactas (6 por fila) para caber en 1440×900. */
+const MAX_TIRAS_NORMALES = 8;
+const WEB = Platform.OS === 'web';
 const LADOS = [
   ['inlet', 'Entrada'],
   ['outlet', 'Salida'],
@@ -60,7 +69,8 @@ export const TableroOperacional = memo(function TableroOperacional({
 }) {
   const { t, nombre } = useTheme();
   const v = INMERSIVO[nombre];
-  const porFila = inmersiva ? POR_FILA_INMERSIVA : POR_FILA;
+  const compactas = entries.length > MAX_TIRAS_NORMALES;
+  const porFila = inmersiva && !compactas ? POR_FILA_INMERSIVA : POR_FILA;
   const Panel = inmersiva ? PanelVidrio : View;
   const styles = useStyles();
   const ancho = useWindowDimensions().width;
@@ -154,7 +164,9 @@ export const TableroOperacional = memo(function TableroOperacional({
           {inmersiva ? (
             <>
               <GemeloPlanta entries={entries} tanks={tanks} animar={animar} />
-              {hayCalidad && (
+              {/* Con tiras compactas cada señal de calidad ya tiene su tira: sin chips repetidos,
+                  así caben en 1440×900 con el gemelo a su mínimo de 300 px. */}
+              {hayCalidad && !compactas && (
                 <ChipsCalidad
                   calidad={entries.filter(([k]) => nombreCalidad(k) !== null)}
                   compacto={!escritorio}
@@ -173,7 +185,7 @@ export const TableroOperacional = memo(function TableroOperacional({
         {escritorio && actividad}
       </View>
 
-      <View style={styles.grupos}>
+      <View style={[styles.grupos, compactas && { rowGap: 4 }]}>
         {grupos.map((g) => {
           // Escritorio: hasta 6 tiras por fila (5 en inmersiva); un grupo corto ocupa solo su parte.
           const n = Math.min(porFila, g.items.length);
@@ -189,7 +201,11 @@ export const TableroOperacional = memo(function TableroOperacional({
                 {g.items.map(([key, s]) => (
                   <View
                     key={key}
-                    style={[styles.celda, { width: escritorio ? `${100 / n}%` : '50%' }]}
+                    style={[
+                      styles.celda,
+                      compactas && { padding: 3 },
+                      { width: escritorio ? `${100 / n}%` : '50%' },
+                    ]}
                   >
                     <TiraSenal
                       plantId={plantId}
@@ -197,6 +213,7 @@ export const TableroOperacional = memo(function TableroOperacional({
                       s={s}
                       frozen={frozen}
                       inmersiva={inmersiva}
+                      compacta={compactas}
                     />
                   </View>
                 ))}
@@ -294,12 +311,15 @@ function TiraSenal({
   s,
   frozen,
   inmersiva,
+  compacta,
 }: {
   plantId: string;
   domainKey: string;
   s: SignalDto;
   frozen: boolean;
   inmersiva: boolean;
+  /** Muchas señales: nombre en 1 línea (completo en tooltip y label), valor + estado, gráfica 20 px. */
+  compacta: boolean;
 }) {
   const { t, fx } = useTheme();
   const styles = useStyles();
@@ -332,12 +352,68 @@ function TiraSenal({
       ? 'sin cambios desde que abriste la app'
       : null;
   const Caja = inmersiva ? PanelVidrio : View;
+  const label = `${nombre}: ${numero ? fmt(s.value as number) : valor}${numero && unidad ? ` ${unidad}` : ''}, ${texto}. ${rango}${plana ? ', sin cambios desde que abriste la app' : ''}${frozen ? ', datos congelados' : ''}`;
+  const grafica = esPresion ? (
+    <Medidor v={s.value as number} t={t} degradado={inmersiva} alto={compacta ? 20 : undefined} />
+  ) : numero ? (
+    <Tendencia
+      datos={datos}
+      min={s.opMin}
+      max={s.opMax}
+      color={color}
+      t={t}
+      area={inmersiva}
+      alto={compacta ? 20 : HT}
+    />
+  ) : null;
+
+  if (compacta) {
+    return (
+      <Caja
+        {...(inmersiva ? { inclinable: true } : {})}
+        style={
+          inmersiva ? styles.tiraVidrioCompacta : [styles.tira, { paddingVertical: 5, gap: 1 }]
+        }
+        accessible
+        accessibilityLabel={label}
+      >
+        <View style={styles.tiraLinea}>
+          <Ionicons name={icono} size={14} color={color} />
+          <Text
+            style={[styles.tiraNombre, styles.lineaJusta]}
+            numberOfLines={1}
+            // Web: el nombre completo en el tooltip (el label accesible ya lo lleva).
+            ref={(n) => {
+              if (WEB && n) (n as unknown as HTMLElement).title = nombre;
+            }}
+          >
+            {sinLado(nombre)}
+          </Text>
+        </View>
+        <View style={styles.tiraLinea}>
+          <Text
+            // El valor nunca se corta: si falta sitio, cede el estado.
+            style={[styles.tiraValor, styles.tiraValorCompacto, mal && { color: t.criticoTexto }]}
+            numberOfLines={1}
+          >
+            {valor}
+            {numero && unidad ? <Text style={styles.tiraUnidad}> {unidad}</Text> : null}
+          </Text>
+          <Text style={[styles.tiraEstado, styles.tiraEstadoDerecha, { color }]} numberOfLines={1}>
+            {estadoBreve(s)}
+          </Text>
+        </View>
+        {grafica}
+      </Caja>
+    );
+  }
+
   return (
     <Caja
       {...(inmersiva ? { inclinable: true } : {})}
       style={inmersiva ? styles.tiraVidrio : styles.tira}
       accessible
-      accessibilityLabel={`${nombre}: ${numero ? fmt(s.value as number) : valor}${numero && unidad ? ` ${unidad}` : ''}, ${texto}. ${rango}${plana ? ', sin cambios desde que abriste la app' : ''}`}
+      accessibilityLabel={label}
     >
       {inmersiva && (
         // Nombre en su propia línea (hasta 2): así no se parte a mitad de palabra junto al valor.
@@ -374,11 +450,7 @@ function TiraSenal({
           {estadoCorto(s)}
         </Text>
       )}
-      {esPresion ? (
-        <Medidor v={s.value as number} t={t} degradado={inmersiva} />
-      ) : numero ? (
-        <Tendencia datos={datos} min={s.opMin} max={s.opMax} color={color} t={t} area={inmersiva} />
-      ) : null}
+      {grafica}
       {pie && <Text style={styles.tiraPie}>{pie}</Text>}
     </Caja>
   );
@@ -392,6 +464,7 @@ function Tendencia({
   color,
   t,
   area = false,
+  alto: HT = 24,
 }: {
   datos: readonly number[];
   min?: number;
@@ -399,6 +472,7 @@ function Tendencia({
   color: string;
   t: Paleta;
   area?: boolean;
+  alto?: number;
 }) {
   const id = `tend${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   // Todo igual (p. ej. 0,00 fijo): la línea iría pegada a un borde y no se vería; va al medio.
@@ -453,18 +527,30 @@ function Tendencia({
  * Medidor 0–120 psi: arco de fondo completo y arco lleno continuo desde 0 hasta el valor, con la
  * aguja saliendo del centro del arco. Fuera de escala queda en el tope.
  */
-function Medidor({ v, t, degradado = false }: { v: number; t: Paleta; degradado?: boolean }) {
+function Medidor({
+  v,
+  t,
+  degradado = false,
+  alto,
+}: {
+  v: number;
+  t: Paleta;
+  degradado?: boolean;
+  /** Alto fijo (tira compacta): sin la escala 0/120 a los lados. */
+  alto?: number;
+}) {
   const id = `med${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const f = Math.min(1, Math.max(0, v / 120));
   const a = Math.PI * (1 - f);
   const x = (r: number) => 50 + r * Math.cos(a);
   const y = (r: number) => 46 - r * Math.sin(a);
+  const conEscala = degradado && alto === undefined;
   const arco = (
     <Svg
-      width={degradado ? undefined : '100%'}
-      height={degradado ? 32 : HT}
+      width={conEscala ? undefined : '100%'}
+      height={alto ?? (degradado ? 32 : HT)}
       viewBox="0 0 100 52"
-      style={degradado ? { flex: 1 } : undefined}
+      style={conEscala ? { flex: 1 } : undefined}
     >
       {degradado && (
         <Defs>
@@ -495,7 +581,7 @@ function Medidor({ v, t, degradado = false }: { v: number; t: Paleta; degradado?
       <Circle cx={50} cy={46} r={3.5} fill={t.texto} />
     </Svg>
   );
-  if (!degradado) return arco;
+  if (!conEscala) return arco;
   // Escala visible a los lados del arco (en el SVG quedaría ilegible a este tamaño).
   const escalaTexto = { fontFamily: Fonts.regular, fontSize: 11, color: t.textoSec };
   return (
@@ -601,6 +687,10 @@ const useStyles = estilosConTema((t) => ({
   tiraVidrio: { flex: 1, paddingHorizontal: 10, paddingVertical: 8, gap: 3 },
   tiraValorGrande: { fontSize: 20 },
   tiraEstado: { fontFamily: Fonts.medium, fontSize: 11 },
+  tiraEstadoDerecha: { marginLeft: 'auto', flexShrink: 1, minWidth: 0 },
+  tiraValorCompacto: { flexShrink: 0, fontSize: 14, lineHeight: 18 },
+  lineaJusta: { lineHeight: 16 },
+  tiraVidrioCompacta: { flex: 1, paddingHorizontal: 10, paddingVertical: 5, gap: 1 },
   tiraLinea: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   tiraNombre: { flex: 1, minWidth: 0, fontFamily: Fonts.regular, fontSize: 12, color: t.textoSec },
   tiraValor: {
