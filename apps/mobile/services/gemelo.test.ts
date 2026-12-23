@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import type { SignalDto } from '@ptap/shared';
 import {
   agregarOnda,
+  capacidadSinConfirmar,
+  etiquetasInstrumentos,
+  rayas,
   alturaOnda,
   instrumentos,
   MAX_ONDAS,
@@ -73,4 +76,31 @@ test('ondas del login: anillo que se expande y se apaga', () => {
   assert.ok(Math.abs(alturaOnda(0, 1, 1)) < 0.01);
   assert.ok(alturaOnda(6, 1, 1) > 0.25);
   assert.ok(alturaOnda(6, 1, 1) < alturaOnda(0, 0, 1));
+});
+
+test('etiquetasInstrumentos: «Caudal»/«Presión» y numeradas solo si se repiten', () => {
+  const e: [string, SignalDto][] = [
+    ['outletFlow1', sig(1)],
+    ['outletFlow2', sig(2)],
+    ['outletPressure', sig(3)],
+  ];
+  assert.deepEqual(etiquetasInstrumentos(instrumentos(e, 'outlet')), [
+    'Caudal 1',
+    'Caudal 2',
+    'Presión',
+  ]);
+  assert.deepEqual(etiquetasInstrumentos([]), []);
+});
+
+test('capacidadSinConfirmar y rayas: rayas dentro del rectángulo', () => {
+  const base = { levelM: 2, levelOpMax: null } as TankView;
+  assert.equal(capacidadSinConfirmar(base), true);
+  assert.equal(capacidadSinConfirmar({ ...base, levelM: null }), false);
+  assert.equal(capacidadSinConfirmar({ ...base, levelOpMax: 3 }), false);
+  const nums = rayas(10, 20, 40, 60).split(/[ML ]/).filter(Boolean).map(Number);
+  for (let k = 0; k < nums.length; k += 2) {
+    assert.ok(nums[k] >= 10 && nums[k] <= 50, `x ${nums[k]}`);
+    assert.ok(nums[k + 1] >= 20 && nums[k + 1] <= 80, `y ${nums[k + 1]}`);
+  }
+  assert.ok(nums.length > 10);
 });

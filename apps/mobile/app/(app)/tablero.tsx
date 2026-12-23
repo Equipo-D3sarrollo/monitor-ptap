@@ -21,7 +21,6 @@ import { plantStatus, EN_INTEGRACION, senalesPrevistas } from '../../services/pl
 import { SenalesPrevistas } from '../../components/SenalesPrevistas';
 import { ConnectionBanner } from '../../components/ConnectionBanner';
 import { AppUpdateBanner } from '../../components/AppUpdateBanner';
-import { DashboardActions } from '../../components/DashboardWorkspace';
 import { TableroOperacional } from '../../components/TableroOperacional';
 import { FondoInmersivo } from '../../components/PanelVidrio';
 import { INMERSIVO } from '../../constants/inmersivo';
@@ -30,7 +29,7 @@ import { DashboardSkeleton } from '../../components/Skeleton';
 import { OfflineNotice } from '../../components/OfflineNotice';
 import { Fonts } from '../../constants/fonts';
 import { groupTanks, tanksFromSnapshot } from '../../services/tanks';
-import { dashboardSignals, groupSignals, summarize } from '../../services/signal-groups';
+import { dashboardSignals } from '../../services/signal-groups';
 import { ESPERA_MAXIMA_MS } from '../../services/load-wait';
 import { useLoadWait } from '../../hooks/useLoadWait';
 import { estilosConTema, useTheme } from '../../context/ThemeContext';
@@ -72,10 +71,6 @@ export default function TableroScreen() {
   const frozen = livenessState === 'frozen';
   // Aún no conectada al PLC maestro: su `frozen` no es una caída (ver services/plant-status.ts).
   const integrationPending = snapshot?.integrationPending === true;
-  const groups = useMemo(() => groupSignals(signals, frozen), [signals, frozen]);
-  // Derivado de los grupos, que ya contaron: recorrer otra vez las señales daría los mismos
-  // números con el riesgo de que las dos cuentas se contradigan.
-  const summary = useMemo(() => summarize(groups), [groups]);
   const hasContent = tanks.length > 0 || signals.length > 0;
 
   // El servidor se considera alcanzable si NO hubo error REST, o si aún así el socket ya nos
@@ -96,10 +91,13 @@ export default function TableroScreen() {
   }, [refetch]);
 
   // Estado de la planta para el encabezado. Sin snapshot no se afirma nada.
-  const status = useMemo(
-    () => (snapshot ? plantStatus(snapshot.liveness, snapshot.bridgeStatus) : null),
-    [snapshot],
-  );
+  const status = useMemo(() => {
+    if (!snapshot) return null;
+    const s = plantStatus(snapshot.liveness, snapshot.bridgeStatus);
+    // Planta aún no conectada al PLC maestro: lo mismo que decía la barra inferior (ver LiveBadge),
+    // que en móvil ya no se pinta. No es una caída.
+    return snapshot.integrationPending && !s.online ? { ...s, label: 'En integración' } : s;
+  }, [snapshot]);
 
   // Guard de rol: el tablero detallado es para operador/jefe/admin. El Civil (solo estado
   // básico) no entra aquí ni siquiera por navegación directa. El backend igual responde 403.
@@ -156,6 +154,7 @@ export default function TableroScreen() {
       />
 
       <ScrollView
+        testID="tablero-contenido"
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
@@ -192,10 +191,6 @@ export default function TableroScreen() {
           publicado, así que no puede molestar a quien ya actualizó.
         */}
         <AppUpdateBanner modo="actualizacion" />
-
-        {/* Desde 1024 px la barra lateral ya tiene Válvulas y Reportes, y la campana abre Alertas:
-            aquí solo restarían altura al tablero de una pantalla. */}
-        {width < 1024 && <DashboardActions sinDescripcion />}
 
         {isLoading && !snapshot && espera === 'sin_respuesta' ? (
           // La primera lectura no llegó en 15 s: en vez de cajas grises para siempre, se dice qué
@@ -266,7 +261,6 @@ export default function TableroScreen() {
               plantId={selectedPlant.id}
               entries={signals}
               tanks={tankGroups.own}
-              summary={summary}
               frozen={frozen}
               animar={animarAgua && !!status?.online && !frozen}
               inmersiva={inmersiva}
@@ -276,11 +270,14 @@ export default function TableroScreen() {
         )}
       </ScrollView>
 
-      <LiveBadge
-        state={livenessState}
-        loading={isLoading && !snapshot}
-        integrationPending={integrationPending}
-      />
+      {/* En móvil el estado ya va en la cabecera («En vivo · hh:mm»): la barra repetía lo mismo. */}
+      {width >= 768 && (
+        <LiveBadge
+          state={livenessState}
+          loading={isLoading && !snapshot}
+          integrationPending={integrationPending}
+        />
+      )}
     </SafeAreaView>
   );
 

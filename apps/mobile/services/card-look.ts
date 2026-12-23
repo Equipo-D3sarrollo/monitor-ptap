@@ -200,6 +200,43 @@ export function alarmasDe(entries: [string, SignalDto][], tanks: readonly TankVi
   return out;
 }
 
+/** Estado del nivel de un tanque, con el MISMO criterio que la franja de alarmas (`alarmasDe`). */
+export function estadoTanque(tank: TankView): {
+  estado: 'ok' | 'fuera' | 'sin_dato';
+  texto: string;
+} {
+  const st = tankState(tank);
+  if (st === 'no_data') return { estado: 'sin_dato', texto: 'Sin dato' };
+  if (st === 'overflow') return { estado: 'fuera', texto: 'Sobre el máximo' };
+  if (st === 'out_of_range') return { estado: 'fuera', texto: 'Fuera de rango' };
+  return { estado: 'ok', texto: 'En rango' };
+}
+
+/**
+ * Cuenta de la barra de estado sobre TODAS las lecturas: señales y nivel de los tanques. Así
+ * «Y fuera» coincide con las alarmas de la franja (que también cuenta los tanques).
+ */
+export function resumenLecturas(
+  entries: readonly [string, SignalDto][],
+  tanks: readonly TankView[],
+): { enRango: number; fuera: number; sinDato: number } {
+  let enRango = 0;
+  let fuera = 0;
+  let sinDato = 0;
+  for (const [, s] of entries) {
+    if (isAnomalous(s)) fuera++;
+    else if (s.value === null) sinDato++;
+    else enRango++;
+  }
+  for (const tank of tanks) {
+    const { estado } = estadoTanque(tank);
+    if (estado === 'fuera') fuera++;
+    else if (estado === 'sin_dato') sinDato++;
+    else enRango++;
+  }
+  return { enRango, fuera, sinDato };
+}
+
 /**
  * ¿Destellar la tarjeta? Solo cuando su ESTADO cambió respecto al último pintado (entra o sale del
  * rango, pasa a "sin datos"…), la planta no está congelada y no se pidió reducir movimiento. Un

@@ -5,6 +5,7 @@ import type { SignalDto } from '@ptap/shared';
 import Ionicons from './AppIcon';
 import { DashboardWorkspace, RecentActivity } from './DashboardWorkspace';
 import { ChipsCalidad, DiagramaProceso } from './DiagramaProceso';
+import { ProcesoTarjetas } from './ProcesoTarjetas';
 import { GemeloPlanta } from './GemeloPlanta';
 import { PanelVidrio } from './PanelVidrio';
 import { DEGRADADO_MEDIDOR, INMERSIVO } from '../constants/inmersivo';
@@ -18,10 +19,10 @@ import {
   estadoBreve,
   estadoCorto,
   estadoSenal,
+  resumenLecturas,
   type EstadoSenal,
 } from '../services/card-look';
 import { escala, muestras, rutaTendencia, sinCambios, yDe } from '../services/session-trend';
-import type { DashboardSummary } from '../services/signal-groups';
 import type { TankView } from '../services/tanks';
 import { abreviaturaCalidad, ladoDe, nombreCalidad } from '../services/signal-kind';
 import { formatUnit } from '../services/units';
@@ -41,10 +42,12 @@ const fmt = (n: number) =>
 const ANCHO_ESCRITORIO = 1024;
 const POR_FILA = 6;
 const POR_FILA_INMERSIVA = 5;
-/** Con más señales que esto, las tiras pasan a compactas (6 por fila) para caber en 1440×900. */
 /** Por debajo de este alto de ventana (escritorio) se quita aire vertical. */
 const ALTO_COMPACTO = 800;
+/** Con más señales que esto, las tiras pasan a compactas (6 por fila) para caber en 1440×900. */
 const MAX_TIRAS_NORMALES = 8;
+/** Por debajo de este ancho (móvil) el proceso va en bloques y tarjetas de tanque. */
+const ANCHO_MOVIL = 768;
 const WEB = Platform.OS === 'web';
 const LADOS = [
   ['inlet', 'Entrada'],
@@ -56,7 +59,6 @@ export const TableroOperacional = memo(function TableroOperacional({
   plantId,
   entries,
   tanks,
-  summary,
   frozen,
   animar,
   inmersiva = false,
@@ -64,7 +66,6 @@ export const TableroOperacional = memo(function TableroOperacional({
   plantId: string;
   entries: [string, SignalDto][];
   tanks: readonly TankView[];
-  summary: DashboardSummary;
   frozen: boolean;
   animar: boolean;
   inmersiva?: boolean;
@@ -88,7 +89,17 @@ export const TableroOperacional = memo(function TableroOperacional({
     titulo,
     items: entries.filter(([k]) => ladoDe(k) === id),
   })).filter((g) => g.items.length > 0);
-  const enRango = summary.total - summary.anomalies - summary.noData;
+  const lecturas = resumenLecturas(entries, tanks);
+  const movil = ancho < ANCHO_MOVIL;
+  // Móvil, o 3+ tanques en escritorio: en una sola línea los tanques se apretaban y sus etiquetas
+  // se montaban. Bloques de Entrada/Salida y una tarjeta por tanque.
+  const enTarjetas = movil || tanks.length >= 3;
+  const chipsCalidad = hayCalidad && (!inmersiva || !compactas) && (
+    <ChipsCalidad
+      calidad={entries.filter(([k]) => nombreCalidad(k) !== null)}
+      compacto={!escritorio}
+    />
+  );
 
   const actividad = (
     <View
@@ -165,24 +176,27 @@ export const TableroOperacional = memo(function TableroOperacional({
               Proceso · {entries.length} señales · {tanks.length}{' '}
               {tanks.length === 1 ? 'tanque' : 'tanques'}
             </Text>
-            <EstadoSenales
-              enRango={enRango}
-              fuera={summary.anomalies}
-              sinDato={summary.noData}
-              t={t}
-            />
+            <EstadoSenales {...lecturas} t={t} />
           </View>
-          {inmersiva ? (
+          {enTarjetas ? (
+            <>
+              <ProcesoTarjetas
+                entries={entries}
+                tanks={tanks}
+                animar={animar}
+                inmersiva={inmersiva}
+                porFila={movil ? 2 : Math.min(4, tanks.length)}
+                escritorio={!movil}
+              />
+              {/* Con tiras compactas cada señal de calidad ya tiene su tira: sin chips repetidos. */}
+              {!compactas && chipsCalidad}
+            </>
+          ) : inmersiva ? (
             <>
               <GemeloPlanta entries={entries} tanks={tanks} animar={animar} />
               {/* Con tiras compactas cada señal de calidad ya tiene su tira: sin chips repetidos,
                   así caben en 1440×900 con el gemelo a su mínimo de 300 px. */}
-              {hayCalidad && !compactas && (
-                <ChipsCalidad
-                  calidad={entries.filter(([k]) => nombreCalidad(k) !== null)}
-                  compacto={!escritorio}
-                />
-              )}
+              {chipsCalidad}
             </>
           ) : (
             <DiagramaProceso
@@ -287,7 +301,7 @@ function EstadoSenales({
     <View
       style={styles.estado}
       accessible
-      accessibilityLabel={`Estado de las señales: ${enRango} en rango, ${fuera} fuera, ${sinDato} sin dato`}
+      accessibilityLabel={`Estado de las lecturas (señales y tanques): ${enRango} en rango, ${fuera} fuera, ${sinDato} sin dato`}
     >
       <View style={styles.barra}>
         {partes
@@ -297,8 +311,9 @@ function EstadoSenales({
           ))}
       </View>
       <View style={styles.leyenda}>
-        {partes.map((p) => (
+        {partes.map((p, k) => (
           <View key={p.texto} style={styles.leyendaItem}>
+            {k > 0 && <Text style={styles.leyendaSeparador}>·</Text>}
             <Ionicons name={p.icono} size={14} color={p.color} />
             <Text style={[styles.leyendaTexto, { color: p.color }]}>
               {p.n} {p.texto}
@@ -672,7 +687,8 @@ const useStyles = estilosConTema((t) => ({
     overflow: 'hidden',
     backgroundColor: t.bordeSuave,
   },
-  leyenda: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, flexShrink: 1 },
+  leyenda: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 2, flexShrink: 1 },
+  leyendaSeparador: { fontFamily: Fonts.medium, fontSize: 12, color: t.textoSec, marginRight: 2 },
   leyendaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   leyendaTexto: { fontFamily: Fonts.medium, fontSize: 12, fontVariant: ['tabular-nums'] },
   grupos: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },

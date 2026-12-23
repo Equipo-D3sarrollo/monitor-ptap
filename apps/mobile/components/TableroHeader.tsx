@@ -43,11 +43,15 @@ export function TableroHeader({
   const wide = width >= KPI_MIN_WIDTH;
   // Escritorio bajo (p. ej. 1366×768): nombre y estado en una sola línea para que quepan las tiras.
   const bajo = wide && height < ALTO_COMPACTO;
+  // Móvil: siempre en una línea (nombre + «En vivo · hh:mm»), sin reloj ni franja de colores.
+  const compacto = bajo || !wide;
   const tone = status ? (status.tone === 'ok' ? t.enVivo : t.integracion) : t.integracion;
   const toneText = status?.tone === 'ok' ? t.enVivo : t.textoSec;
   // "Sin datos desde…" ya lleva su hora; a "En vivo"/"Estable" se le añade la del último cambio.
   const since =
-    status?.online && lastChangeAt ? ` · último cambio ${formatSince(lastChangeAt)}` : '';
+    status?.online && lastChangeAt
+      ? ` · ${wide ? 'último cambio ' : ''}${formatSince(lastChangeAt)}`
+      : '';
 
   return (
     <View
@@ -55,11 +59,12 @@ export function TableroHeader({
         styles.header,
         wide ? styles.headerWide : styles.headerNarrow,
         bajo && styles.headerBajo,
+        !wide && styles.headerMovil,
       ]}
     >
       <View style={[styles.content, wide && styles.contentWide, bajo && styles.contentBajo]}>
-        <View style={[styles.identity, bajo && styles.identityBajo]}>
-          {!bajo && (
+        <View style={[styles.identity, compacto && styles.identityBajo]}>
+          {!compacto && (
             <View style={styles.brandBar} accessible={false}>
               <View style={[styles.brandSeg, { flex: 55, backgroundColor: t.marca }]} />
               <View style={[styles.brandSeg, { flex: 30, backgroundColor: t.marcaVerde }]} />
@@ -68,7 +73,7 @@ export function TableroHeader({
           )}
           <PlantPickerTrigger
             name={plantName}
-            textStyle={bajo ? styles.nameBajo : wide ? styles.nameWide : styles.nameNarrow}
+            textStyle={compacto ? styles.nameBajo : styles.nameWide}
           />
           <View
             style={styles.statusRow}
@@ -92,7 +97,7 @@ export function TableroHeader({
           </View>
         </View>
 
-        <View style={wide ? styles.controls : styles.controlsNarrow}>{right}</View>
+        {wide && <View style={styles.controls}>{right}</View>}
 
         {kpis.length > 0 && (
           <View style={styles.kpis}>
@@ -132,9 +137,9 @@ const useStyles = estilosConTema((t) => ({
   },
   headerWide: { paddingHorizontal: 32, paddingTop: 20, paddingBottom: 24 },
   headerBajo: { paddingTop: 6, paddingBottom: 6 },
+  headerMovil: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6 },
   headerNarrow: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 20 },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  controlsNarrow: { alignItems: 'flex-end', gap: 6 },
   content: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 },
   contentWide: {
     flexDirection: 'row',
@@ -143,13 +148,18 @@ const useStyles = estilosConTema((t) => ({
     justifyContent: 'space-between',
   },
   contentBajo: { alignItems: 'center' },
-  identityBajo: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  identityBajo: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 12,
+    rowGap: 0,
+  },
   identity: { gap: 6, flex: 1, minWidth: 160 },
   brandBar: { flexDirection: 'row', width: 64, height: 4, borderRadius: 2, overflow: 'hidden' },
   brandSeg: { height: '100%' },
   nameWide: { fontSize: 28, lineHeight: 38 },
   nameBajo: { fontSize: 20, lineHeight: 30 },
-  nameNarrow: { fontSize: 22, lineHeight: 30 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statusText: { fontFamily: Fonts.regular, fontSize: 14, color: t.textoSec, flexShrink: 1 },
   statusLabel: { fontFamily: Fonts.medium },

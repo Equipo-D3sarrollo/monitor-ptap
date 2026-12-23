@@ -8,7 +8,13 @@ import { useTheme } from '../context/ThemeContext';
 import { conAlfa } from '../services/effects-prefs';
 import { estadoSenal } from '../services/card-look';
 import { abreviaturaCalidad, ladoDe, nombreCalidad } from '../services/signal-kind';
-import { instrumentos, nivelTanque, type Instrumento } from '../services/gemelo';
+import {
+  capacidadSinConfirmar,
+  instrumentos,
+  nivelTanque,
+  rayas,
+  type Instrumento,
+} from '../services/gemelo';
 import Ionicons from './AppIcon';
 import type { TankView } from '../services/tanks';
 import { formatUnit } from '../services/units';
@@ -335,7 +341,7 @@ function InstrumentoSvg({
           <Circle cx={cx} cy={cy} r={20} fill={t.superficie} stroke={borde} strokeWidth={2} />
           <SvgText
             x={cx}
-            y={cy - 2}
+            y={cy - 4}
             fontSize={12}
             fontFamily={Fonts.semibold}
             textAnchor="middle"
@@ -345,7 +351,7 @@ function InstrumentoSvg({
           </SvgText>
           <SvgText
             x={cx}
-            y={cy + 11}
+            y={cy + 13}
             fontSize={12}
             textAnchor="middle"
             fill={t.textoSec}
@@ -366,7 +372,7 @@ function InstrumentoSvg({
       />
       <SvgText
         x={caja.x + caja.w / 2}
-        y={conRango ? caja.y + 20 : caja.y + (compacto ? 31 : 29)}
+        y={conRango ? caja.y + 19 : caja.y + (compacto ? 31 : 29)}
         fontSize={fsValor}
         fontFamily={Fonts.semibold}
         textAnchor="middle"
@@ -377,7 +383,7 @@ function InstrumentoSvg({
       {conRango && (
         <SvgText
           x={caja.x + caja.w / 2}
-          y={caja.y + 38}
+          y={caja.y + 40}
           fontSize={14}
           textAnchor="middle"
           fill={mal ? t.bannerTexto : t.textoSec}
@@ -407,7 +413,8 @@ function TanqueSvg({
   const mal = g?.rebose || tank.outOfRange;
   const nivel = tank.levelM !== null ? `${fmt(tank.levelM)} m` : 'Sin dato';
   const volumen = tank.volumeM3 !== null ? `${fmt(tank.volumeM3)} m³` : null;
-  const nota = g === null ? 'capacidad sin confirmar' : g.rebose ? 'sobre el máximo' : null;
+  const sinCapacidad = capacidadSinConfirmar(tank);
+  const nota = sinCapacidad ? 'capacidad sin confirmar' : g?.rebose ? 'sobre el máximo' : null;
   const cx = x + TANK_W / 2;
   const limites =
     compacto && g
@@ -453,8 +460,16 @@ function TanqueSvg({
         fill={t.fila}
         stroke={mal ? t.critico : t.bordeControl}
         strokeWidth={2}
-        strokeDasharray={g === null ? '6 4' : undefined}
       />
+      {/* Sin máximo confirmado: relleno neutro rayado (no es agua: no se sabe cuánto le cabe). */}
+      {sinCapacidad && (
+        <Path
+          d={rayas(x + 3, TOP + 3, TANK_W - 6, m.bot - TOP - 6, 14)}
+          stroke={t.textoSec}
+          strokeOpacity={0.4}
+          strokeWidth={2}
+        />
+      )}
       {g?.rebose && (
         <Path
           d={`M${x - 6} ${TOP - 2} L${cx} ${TOP - 22} L${x + TANK_W + 6} ${TOP - 2}`}
@@ -478,7 +493,7 @@ function TanqueSvg({
       {(nota || limites || (!compacto && volumen)) && (
         <SvgText
           x={cx}
-          y={m.bot + (compacto ? 46 : 42)}
+          y={m.bot + 46}
           fontSize={compacto ? 17 : 14}
           textAnchor="middle"
           fill={nota && mal ? t.criticoTexto : t.textoSec}

@@ -14,7 +14,13 @@ import { Fonts } from '../constants/fonts';
 import type { Paleta } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { estadoCorto, estadoSenal } from '../services/card-look';
-import { instrumentos, nivelTanque, type Instrumento } from '../services/gemelo';
+import {
+  capacidadSinConfirmar,
+  instrumentos,
+  nivelTanque,
+  rayas,
+  type Instrumento,
+} from '../services/gemelo';
 import type { TankView } from '../services/tanks';
 import { formatUnit } from '../services/units';
 import { Agua } from './DiagramaProceso';
@@ -248,6 +254,15 @@ function Tanque({
       {nv && (
         <Rect x={x} y={y(nv.agua)} width={w} height={BOT - y(nv.agua)} fill="url(#gemeloAgua)" />
       )}
+      {/* Sin máximo confirmado: relleno neutro rayado (no es agua: no se sabe cuánto le cabe). */}
+      {capacidadSinConfirmar(tank) && (
+        <Path
+          d={rayas(x + 2, TOP + 2, w - 4, BOT - TOP - 4, 9)}
+          stroke={t.textoSec}
+          strokeOpacity={0.45}
+          strokeWidth={1.5}
+        />
+      )}
       <Rect x={x} y={TOP} width={w} height={BOT - TOP} fill="url(#gemeloBrillo)" />
       {nv &&
         [nv.max, nv.min].map(
@@ -274,7 +289,6 @@ function Tanque({
         fill="none"
         stroke={alarma ? t.critico : t.bordeControl}
         strokeWidth={2}
-        strokeDasharray={nv ? undefined : '6 4'}
       />
       <SvgText
         x={cx}
@@ -296,6 +310,18 @@ function Tanque({
       >
         {pie}
       </SvgText>
+      {!solo && capacidadSinConfirmar(tank) && (
+        <SvgText
+          x={cx}
+          y={BOT + 34}
+          fontSize={10}
+          textAnchor="middle"
+          fill={t.textoSec}
+          fontFamily={Fonts.regular}
+        >
+          sin confirmar
+        </SvgText>
+      )}
       {nv?.rebose && (
         <SvgText
           x={cx}

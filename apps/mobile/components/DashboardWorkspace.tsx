@@ -13,7 +13,6 @@ import Ionicons from './AppIcon';
 import { router } from 'expo-router';
 import { SignalDistributionBar } from './SignalDistributionBar';
 import { Fonts } from '../constants/fonts';
-import { useAuth } from '../context/AuthContext';
 import type { Paleta } from '../constants/theme';
 import { estilosConTema, sombraTarjeta, useTheme } from '../context/ThemeContext';
 import { useNotifications } from '../hooks/useNotifications';
@@ -42,49 +41,6 @@ const FILTERS: { value: SignalFilter; label: string }[] = [
   { value: 'missing', label: 'Sin dato' },
 ];
 const PAGE_SIZE = 10;
-
-export function DashboardActions({ sinDescripcion = false }: { sinDescripcion?: boolean }) {
-  const { t } = useTheme();
-  const styles = useStyles();
-  const { hasPermission } = useAuth();
-  return (
-    <View style={styles.actions}>
-      {!sinDescripcion && (
-        <Text style={styles.description}>
-          Supervisa las lecturas y el estado de la planta seleccionada.
-        </Text>
-      )}
-      <View style={styles.toolbar}>
-        <Pressable
-          style={styles.action}
-          accessibilityRole="button"
-          onPress={() => router.push('/(app)/alertas')}
-        >
-          <Ionicons name="notifications-outline" color={t.enlace} size={18} />
-          <Text style={styles.actionText}>Alertas</Text>
-        </Pressable>
-        <Pressable
-          style={styles.action}
-          accessibilityRole="button"
-          onPress={() => router.push('/(app)/electrovalvulas')}
-        >
-          <Ionicons name="options-outline" color={t.enlace} size={18} />
-          <Text style={styles.actionText}>Válvulas</Text>
-        </Pressable>
-        {hasPermission('export_data') && (
-          <Pressable
-            style={styles.action}
-            accessibilityRole="button"
-            onPress={() => router.push('/(app)/reportes')}
-          >
-            <Ionicons name="document-text-outline" color={t.enlace} size={18} />
-            <Text style={styles.actionText}>Informes</Text>
-          </Pressable>
-        )}
-      </View>
-    </View>
-  );
-}
 
 export const DashboardWorkspace = memo(function DashboardWorkspace({
   entries,
@@ -354,7 +310,6 @@ export function RecentActivity({ plantId, max = 4 }: { plantId: string; max?: nu
 
 const useStyles = estilosConTema((t, nombre) => ({
   workspace: { gap: 20, marginVertical: 20 },
-  actions: { gap: 12, paddingVertical: 12, paddingHorizontal: 5 },
   description: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 20, color: t.textoSec },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   action: {

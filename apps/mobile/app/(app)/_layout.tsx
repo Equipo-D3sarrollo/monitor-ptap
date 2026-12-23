@@ -84,8 +84,11 @@ function HeaderFocusGroup({ children }: { children: ReactNode }) {
 function HeaderTitle() {
   const styles = useStyles();
   const { selectedPlant } = usePlant();
-  const wide = useWindowDimensions().width >= 700;
+  const ancho = useWindowDimensions().width;
+  const wide = ancho >= 700;
   const { experiencia } = useTheme();
+  // Bajo 400 px los 5 botones de la derecha dejan ~40 px: la palabra «Aquora» se montaba en la lupa.
+  const soloMarca = experiencia === 'inmersiva' || ancho < 400;
   return (
     <View
       style={styles.titleRow}
@@ -93,11 +96,7 @@ function HeaderTitle() {
       accessibilityRole="header"
       accessibilityLabel={`Aquora, planta ${selectedPlant.name}`}
     >
-      {experiencia === 'inmersiva' ? (
-        <LogoAquora compacto={!wide} />
-      ) : (
-        <Text style={styles.titleBrand}>Aquora</Text>
-      )}
+      {soloMarca ? <LogoAquora compacto={!wide} /> : <Text style={styles.titleBrand}>Aquora</Text>}
       {wide && (
         <Text style={styles.titlePlant} numberOfLines={1}>
           · {selectedPlant.name}

@@ -50,6 +50,38 @@ export function nivelTanque(tank: TankView) {
 }
 
 /**
+ * Nombre visible de cada instrumento: «Caudal», «Presión»; si hay dos del mismo tipo en el lado,
+ * «Caudal 1», «Caudal 2» (en el orden del snapshot).
+ */
+export function etiquetasInstrumentos(lista: readonly Instrumento[]): string[] {
+  const visto: Record<Instrumento['tag'], number> = { FIT: 0, PIT: 0 };
+  return lista.map((i) => {
+    const base = i.tag === 'FIT' ? 'Caudal' : 'Presión';
+    const total = lista.filter((o) => o.tag === i.tag).length;
+    visto[i.tag]++;
+    return total > 1 ? `${base} ${visto[i.tag]}` : base;
+  });
+}
+
+/** Hay nivel pero el máximo del tanque no está confirmado: no se puede dibujar cuánto le cabe. */
+export const capacidadSinConfirmar = (tank: TankView) =>
+  tank.levelM !== null && tank.levelOpMax === null;
+
+/**
+ * Rayas diagonales que llenan el rectángulo (x, y, w, h) sin salirse: relleno neutro para el
+ * tanque sin capacidad confirmada (no es agua, es «no se sabe»).
+ */
+export function rayas(x: number, y: number, w: number, h: number, paso = 8): string {
+  const d: string[] = [];
+  for (let c = paso; c < w + h; c += paso) {
+    const x0 = Math.max(0, c - h);
+    const x1 = Math.min(w, c);
+    d.push(`M${x + x0} ${y + c - x0}L${x + x1} ${y + c - x1}`);
+  }
+  return d.join('');
+}
+
+/**
  * Ritmo del flujo para animar partículas (0–1): 0 si no hay caudal o no hay dato (quietas). Con
  * máximo operativo se compara contra él; sin él, cualquier caudal positivo anima a ritmo medio.
  */

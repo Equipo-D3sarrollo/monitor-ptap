@@ -5,6 +5,8 @@ import {
   AUTONOMIA_CRITICA_H,
   FRACCION_CRITICA,
   alarmasDe,
+  estadoTanque,
+  resumenLecturas,
   estadoBreve,
   estadoCorto,
   anomalyBanner,
@@ -18,7 +20,7 @@ import {
   tankFill,
   tankState,
 } from './card-look';
-import { tanksFromSnapshot } from './tanks';
+import { tanksFromSnapshot, type TankView } from './tanks';
 
 const signal = (over: Partial<SignalDto>): SignalDto => ({
   value: 2,
@@ -229,4 +231,43 @@ test('estadoBreve: símbolo + una palabra para la tira compacta', () => {
   assert.equal(estadoBreve({ value: 9, opMax: 5 } as never), '▲ Alto');
   assert.equal(estadoBreve({ value: 3, opMin: 1, opMax: 5 } as never), '● OK');
   assert.equal(estadoBreve({ value: null } as never), '? Sin dato');
+});
+
+test('resumenLecturas: cuenta también los tanques, igual que la franja de alarmas', () => {
+  const tanque = (over: Partial<TankView>): TankView => ({
+    id: 'tank-1',
+    name: 'Tanque 1',
+    levelM: 2,
+    volumeM3: null,
+    percentage: 70,
+    levelOpMin: 1,
+    levelOpMax: 2.8,
+    ts: null,
+    outOfRange: false,
+    external: false,
+    autonomy: null,
+    ...over,
+  });
+  const entries: [string, SignalDto][] = [
+    ['outletFlow', signal({})],
+    ['outletPressure', signal({ value: null })],
+  ];
+  const tanks = [
+    tanque({}),
+    tanque({ id: 'tank-2', name: 'Tanque 2', levelM: 3.2, percentage: 114 }),
+    tanque({
+      id: 'tank-3',
+      name: 'Tanque 3',
+      levelOpMax: null,
+      percentage: null,
+      outOfRange: true,
+    }),
+    tanque({ id: 'tank-4', name: 'Tanque 4', levelM: null, percentage: null }),
+  ];
+  // 2 alarmas en la franja (rebose + fuera de rango) ⇒ 2 fuera en la barra.
+  assert.equal(alarmasDe(entries, tanks).length, 2);
+  assert.deepEqual(resumenLecturas(entries, tanks), { enRango: 2, fuera: 2, sinDato: 2 });
+  assert.equal(estadoTanque(tanks[1]).texto, 'Sobre el máximo');
+  assert.equal(estadoTanque(tanks[2]).texto, 'Fuera de rango');
+  assert.equal(estadoTanque(tanks[3]).estado, 'sin_dato');
 });
